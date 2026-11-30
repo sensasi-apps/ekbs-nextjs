@@ -69,6 +69,28 @@ beforeEach(() => {
 })
 const uuid = '019a1234-1234-7123-8123-123456abcdef'
 
+test('shows the recorded payment and original costs after stock totals are rebuilt', () => {
+    render(
+        <PurchaseFormDialog
+            formData={{
+                costs: [{ rp: 10000 }],
+                finalized_at: '2026-10-04',
+                sum_cost_rp: 9999.99,
+                sum_value_rp: 300000,
+                transaction: { amount: -310000.01, cashable_uuid: uuid },
+                uuid,
+            }}
+            handleClose={vi.fn()}
+        />,
+    )
+
+    expect(screen.getByLabelText('Total Pembelian').textContent).toMatch(
+        /^Rp\s?310\.000,01$/,
+    )
+    expect(screen.getByText(/^Rp\s?10\.000$/)).toBeTruthy()
+    expect(screen.getByText(/^Rp\s?300\.000,01$/)).toBeTruthy()
+})
+
 test('does not expose deletion for a new unsaved purchase', () => {
     render(<PurchaseFormDialog formData={undefined} handleClose={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Hapus Permanen' })).toBeNull()
