@@ -3,6 +3,8 @@
 import DeleteIcon from '@mui/icons-material/Delete'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import type { AxiosError } from 'axios'
@@ -33,6 +35,9 @@ export default function DeleteRepairShopRecordButton({
     const [open, setOpen] = useState(false)
     const [code, setCode] = useState('')
     const [reason, setReason] = useState('')
+    const [allowExistingNegativeStock, setAllowExistingNegativeStock] =
+        useState(false)
+    const [useLastOpname, setUseLastOpname] = useState(false)
     const [message, setMessage] = useState<string>()
     const [loading, setLoading] = useState(false)
     const inFlight = useRef(false)
@@ -60,7 +65,17 @@ export default function DeleteRepairShopRecordButton({
                     isSale
                         ? `repair-shop/sales/${recordUuid}/permanent`
                         : `repair-shop/spare-parts/purchases/${recordUuid}/permanent`,
-                    { data: { reason: reason.trim() } },
+                    {
+                        data: {
+                            reason: reason.trim(),
+                            ...(!isSale && allowExistingNegativeStock
+                                ? { allow_existing_negative_stock: true }
+                                : {}),
+                            ...(!isSale && useLastOpname
+                                ? { use_last_opname: true }
+                                : {}),
+                        },
+                    },
                 )
             } catch (error) {
                 if ((error as AxiosError).response?.status !== 404) throw error
@@ -97,7 +112,11 @@ export default function DeleteRepairShopRecordButton({
             <Button
                 color="error"
                 disabled={disabled}
-                onClick={() => setOpen(true)}
+                onClick={() => {
+                    setAllowExistingNegativeStock(false)
+                    setUseLastOpname(false)
+                    setOpen(true)
+                }}
                 size="small"
                 startIcon={<DeleteIcon />}
                 variant="outlined">
@@ -146,6 +165,36 @@ export default function DeleteRepairShopRecordButton({
                         slotProps={{ htmlInput: { maxLength: 1000 } }}
                         value={reason}
                     />
+                    {!isSale && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={allowExistingNegativeStock}
+                                    onChange={event =>
+                                        setAllowExistingNegativeStock(
+                                            event.target.checked,
+                                        )
+                                    }
+                                />
+                            }
+                            disabled={loading}
+                            label="Izinkan stok yang sudah negatif selama tidak bertambah buruk"
+                        />
+                    )}
+                    {!isSale && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={useLastOpname}
+                                    onChange={event =>
+                                        setUseLastOpname(event.target.checked)
+                                    }
+                                />
+                            }
+                            disabled={loading}
+                            label="Mulai pemeriksaan dari opname terakhir sebelum pembelian"
+                        />
+                    )}
                     {message && <Alert severity="error">{message}</Alert>}
                 </Stack>
             </ConfirmationDialog>

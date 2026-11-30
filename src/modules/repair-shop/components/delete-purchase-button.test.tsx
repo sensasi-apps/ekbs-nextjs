@@ -66,6 +66,44 @@ test('requires the purchase code and reason and calls the purchase deletion endp
     expect(mocks.mutate).toHaveBeenCalledOnce()
 })
 
+test('sends both stock options when selected for purchase deletion', async () => {
+    const onDeleted = vi.fn()
+    render(
+        <DeletePurchaseButton
+            disabled={false}
+            onDeleted={onDeleted}
+            purchaseUuid={uuid}
+        />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus Permanen' }))
+    fireEvent.change(screen.getByLabelText('Kode pembelian'), {
+        target: { value: '6ABCDEF' },
+    })
+    fireEvent.change(screen.getByLabelText('Alasan penghapusan'), {
+        target: { value: 'Duplikat' },
+    })
+    for (const name of [
+        /izinkan stok yang sudah negatif/i,
+        /opname terakhir/i,
+    ]) {
+        const checkbox = screen.getByRole('checkbox', { name })
+        expect(checkbox).toHaveProperty('checked', false)
+        fireEvent.click(checkbox)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Yakin' }))
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce())
+    expect(mocks.remove).toHaveBeenCalledWith(
+        `repair-shop/spare-parts/purchases/${uuid}/permanent`,
+        {
+            data: {
+                allow_existing_negative_stock: true,
+                reason: 'Duplikat',
+                use_last_opname: true,
+            },
+        },
+    )
+})
+
 test('prevents purchase deletion while saving', () => {
     render(
         <DeletePurchaseButton
