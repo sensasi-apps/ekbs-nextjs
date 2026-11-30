@@ -203,18 +203,22 @@ function PurchaseFormikForm({
                 }}>
                 <Typography component="dt">Subtotal Suku Cadang</Typography>
                 <Typography component="dd">
-                    {numberToCurrency(itemSubtotal)}
+                    {numberToCurrency(itemSubtotal, {
+                        maximumFractionDigits: 2,
+                    })}
                 </Typography>
                 <Typography component="dt">Biaya Lain</Typography>
                 <Typography component="dd">
-                    {numberToCurrency(additionalCosts)}
+                    {numberToCurrency(additionalCosts, {
+                        maximumFractionDigits: 2,
+                    })}
                 </Typography>
                 <Typography component="dt" fontWeight="bold">
                     Total Pembelian
                 </Typography>
                 <Typography component="dd" fontWeight="bold">
                     <output aria-label="Total Pembelian">
-                        {numberToCurrency(total)}
+                        {numberToCurrency(total, { maximumFractionDigits: 2 })}
                     </output>
                 </Typography>
             </Box>
