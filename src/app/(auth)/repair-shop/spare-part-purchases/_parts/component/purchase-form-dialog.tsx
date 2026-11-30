@@ -10,6 +10,7 @@ import Fade from '@mui/material/Fade'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import FormGroup from '@mui/material/FormGroup'
 import Grid from '@mui/material/Grid'
+import Typography from '@mui/material/Typography'
 import { isAxiosError } from 'axios'
 import { FieldArray, Formik, type FormikProps } from 'formik'
 import { useRef, useState } from 'react'
@@ -25,13 +26,19 @@ import DeletePurchaseButton from '@/modules/repair-shop/components/delete-purcha
 import type SparePartMovement from '@/modules/repair-shop/types/orms/spare-part-movement'
 import type CashType from '@/types/orms/cash'
 import handle422 from '@/utils/handle-422'
+import numberToCurrency from '@/utils/number-to-currency'
 import Endpoint from '../enums/endpoint'
 import CostsField from './costs-field'
 import DetailsField from './details-field'
 
 type FormData = Partial<
-    SparePartMovement & {
+    Omit<SparePartMovement, 'costs' | 'transaction'> & {
         cash_uuid: CashType['uuid']
+        costs: { rp?: number }[]
+        transaction: Pick<
+            NonNullable<SparePartMovement['transaction']>,
+            'amount' | 'cashable_uuid'
+        > | null
     }
 >
 
@@ -132,6 +139,26 @@ function PurchaseFormikForm({
 }) {
     const isDisabled =
         isSubmitting || saving || deleting || !!values.finalized_at
+    const additionalCosts =
+        values.costs?.reduce((sum, { rp }) => sum + Number(rp ?? 0), 0) ??
+        (values.finalized_at ? (values.sum_cost_rp ?? 0) : 0)
+    const paymentAmount = values.finalized_at
+        ? values.transaction?.amount
+        : undefined
+    let itemSubtotal = values.sum_value_rp ?? 0
+    if (!values.finalized_at) {
+        itemSubtotal = (values.details ?? []).reduce(
+            (sum, { qty, rp_per_unit }) =>
+                sum + (qty ?? 0) * (rp_per_unit ?? 0),
+            0,
+        )
+    } else if (paymentAmount != null) {
+        itemSubtotal = Math.abs(paymentAmount) - additionalCosts
+    }
+    const total =
+        paymentAmount == null
+            ? itemSubtotal + additionalCosts
+            : Math.abs(paymentAmount)
 
     return (
         <FormikForm
@@ -164,6 +191,33 @@ function PurchaseFormikForm({
                 />
                 <RightGrid isDisabled={isDisabled} values={values} />
             </Grid>
+            <Box
+                component="dl"
+                sx={{
+                    '& dd': { m: 0 },
+                    display: 'grid',
+                    gap: 1,
+                    gridTemplateColumns: '1fr auto',
+                    mt: 3,
+                    textAlign: 'right',
+                }}>
+                <Typography component="dt">Subtotal Suku Cadang</Typography>
+                <Typography component="dd">
+                    {numberToCurrency(itemSubtotal)}
+                </Typography>
+                <Typography component="dt">Biaya Lain</Typography>
+                <Typography component="dd">
+                    {numberToCurrency(additionalCosts)}
+                </Typography>
+                <Typography component="dt" fontWeight="bold">
+                    Total Pembelian
+                </Typography>
+                <Typography component="dd" fontWeight="bold">
+                    <output aria-label="Total Pembelian">
+                        {numberToCurrency(total)}
+                    </output>
+                </Typography>
+            </Box>
         </FormikForm>
     )
 }
