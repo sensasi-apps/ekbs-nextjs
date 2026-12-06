@@ -13,6 +13,7 @@ export default interface LandORM {
     rea_land_id: string
     planted_at: string
     note: string
+    review_hash?: string
     address: Address
 
     // relationships

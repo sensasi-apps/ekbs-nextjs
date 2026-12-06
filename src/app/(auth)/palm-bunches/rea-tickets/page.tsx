@@ -249,13 +249,8 @@ const DATATABLE_COLUMNS: DataTableProps['columns'] = [
         label: 'Info Land ID',
         name: 'land',
         options: {
-            customBodyRender: (value: Land | undefined) => {
-                if (!value) return ''
-
-                return `${value.rea_land_id}
-
-                ${value.note ?? ''}`
-            },
+            customBodyRender: (value: Pick<Land, 'rea_land_id'> | undefined) =>
+                value?.rea_land_id ?? '',
             searchable: false,
             sort: false,
         },
