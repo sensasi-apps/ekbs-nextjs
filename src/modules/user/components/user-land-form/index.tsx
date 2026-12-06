@@ -1,6 +1,7 @@
 // types
 
 // materials
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import InputAdornment from '@mui/material/InputAdornment'
@@ -32,6 +33,7 @@ const INITIAL_STATE = {
     planted_at: undefined,
     rea_land_id: undefined,
     region_id: undefined,
+    review_hash: undefined,
     zip_code: undefined,
 }
 
@@ -59,6 +61,7 @@ export default function UserLandForm(props: {
         note,
         address,
         farmer_group_uuid,
+        review_hash,
     } = data || {}
 
     const [validationErrors, setValidationErrors] = useState(INITIAL_STATE)
@@ -89,17 +92,21 @@ export default function UserLandForm(props: {
             axiosRequest
                 .then(() => {
                     mutate(`users/${userUuid}`)
+                    onSubmit()
                 })
                 .catch(err => {
                     if (err.response?.status === 422) {
-                        setValidationErrors(err.response.data.errors)
+                        const errors = err.response.data.errors
+                        setValidationErrors(errors)
+                        if (errors.review_hash) {
+                            void mutate(`users/${userUuid}`)
+                        }
                     } else {
                         throw err
                     }
                 })
                 .finally(() => {
                     setIsLoading(false)
-                    onSubmit()
                 })
         },
         [data.uuid, onSubmit, setIsLoading, userUuid],
@@ -123,6 +130,15 @@ export default function UserLandForm(props: {
 
     return (
         <form onSubmit={handleSubmit}>
+            {review_hash && (
+                <input name="review_hash" type="hidden" value={review_hash} />
+            )}
+            {validationErrors.review_hash && (
+                <Alert role="alert" severity="error" sx={{ mb: 2 }}>
+                    {validationErrors.review_hash}
+                </Alert>
+            )}
+
             <input
                 defaultValue={n_area_hectares}
                 id="n_area_hectares"
