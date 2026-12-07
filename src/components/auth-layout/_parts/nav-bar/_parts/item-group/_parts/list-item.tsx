@@ -31,9 +31,7 @@ export default function NavBarListItem({
 
     const isActive = href === route || route.startsWith(href)
 
-    const isFullPageLink =
-        typeof href === 'string' &&
-        (href.startsWith('http') || href === '/laporan-kinerja')
+    const isFullPageLink = typeof href === 'string' && href.startsWith('http')
 
     return (
         <ListItem
