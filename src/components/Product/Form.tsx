@@ -1,5 +1,3 @@
-// types
-
 // materials
 import Alert from '@mui/material/Alert'
 import Grid from '@mui/material/GridLegacy'
@@ -9,12 +7,16 @@ import {
     type FormikErrors,
     type FormikProps,
 } from 'formik'
-import FormikForm from '@/components/formik-form'
+
 // components
+import FormikForm from '@/components/formik-form'
 import NumericFormat from '@/components/numeric-format'
+import FarmInputPermission from '@/enums/permissions/FarmInput'
+
+// utils
+import useIsAuthHasPermission from '@/hooks/use-is-auth-has-permission'
 import type Product from '@/modules/farm-inputs/types/orms/product'
 import errorsToHelperTextObj from '@/utils/errors-to-helper-text-obj'
-// utils
 import toDmy from '@/utils/to-dmy'
 import TextFieldFastableComponent from '../text-field.fastable-component'
 import ProductWarehouseArrayFields from './Form/ProductWarehouseArrayFields'
@@ -25,9 +27,13 @@ export default function ProductForm({
     dirty,
     setFieldValue,
     errors,
+    status,
+    setSubmitting,
 }: Omit<FormikProps<Partial<Product>>, 'errors'> & {
     errors: FormikErrors<Product>
 }) {
+    const isAuthHasPermission = useIsAuthHasPermission()
+    const canDelete = isAuthHasPermission(FarmInputPermission.DELETE_PRODUCT)
     const isDisabled = isSubmitting
 
     return (
@@ -38,7 +44,20 @@ export default function ProductForm({
             processing={isSubmitting}
             slotProps={{
                 deleteButton: {
-                    disabled: isDisabled,
+                    children: 'Nonaktifkan Produk',
+                    confirmationText:
+                        'Produk yang dinonaktifkan tidak akan muncul di daftar produk',
+                    disabled: isDisabled || Boolean(values.deleted_at),
+                    onClick:
+                        canDelete && values.id && status?.handleDelete
+                            ? () => {
+                                  setSubmitting(true)
+                                  void status
+                                      .handleDelete()
+                                      .finally(() => setSubmitting(false))
+                              }
+                            : undefined,
+                    titleText: 'Nonaktifkan Produk',
                 },
                 submitButton: {
                     disabled: isDisabled,

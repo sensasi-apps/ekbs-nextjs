@@ -106,6 +106,20 @@ export default function PageClient() {
                 title={(isNew ? 'Tambah' : 'Perbaharui') + ' Data Produk'}>
                 <Formik
                     component={ProductForm}
+                    initialStatus={{
+                        handleDelete: () =>
+                            axios
+                                .delete(
+                                    ApiUrlEnum.DELETE_PRODUCT.replace(
+                                        '$1',
+                                        String(initialFormikValues.id),
+                                    ),
+                                )
+                                .then(() => {
+                                    mutate()
+                                    handleClose()
+                                }),
+                    }}
                     initialValues={initialFormikValues}
                     onReset={handleClose}
                     onSubmit={(values, { setErrors }) =>
