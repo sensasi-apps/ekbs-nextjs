@@ -2,6 +2,7 @@
 
 // materials
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Container from '@mui/material/Container'
 import Fade from '@mui/material/Fade'
 import FormControl from '@mui/material/FormControl'
@@ -104,6 +105,17 @@ const ProductPurchaseForm = memo(function ProductPurchaseForm({
                 },
             }}
             submitting={isSubmitting}>
+            {status.uuid &&
+                isAuthHasRole(Role.SUPERMAN) &&
+                process.env.NEXT_PUBLIC_V2_DOMAIN && (
+                    <Button
+                        color="error"
+                        disabled={dirty || isSubmitting}
+                        href={`${process.env.NEXT_PUBLIC_V2_DOMAIN}/farm-inputs/product-purchases/${status.uuid}`}
+                        sx={{ mb: 2 }}>
+                        Tinjau Penghapusan
+                    </Button>
+                )}
             <Container disableGutters maxWidth="xs">
                 <DatePicker
                     disabled={isDisabled}
