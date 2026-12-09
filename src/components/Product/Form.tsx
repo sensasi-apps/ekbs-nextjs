@@ -1,5 +1,6 @@
 // materials
 import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
 import Grid from '@mui/material/GridLegacy'
 import {
     FastField,
@@ -34,7 +35,8 @@ export default function ProductForm({
 }) {
     const isAuthHasPermission = useIsAuthHasPermission()
     const canDelete = isAuthHasPermission(FarmInputPermission.DELETE_PRODUCT)
-    const isDisabled = isSubmitting
+    const isDeleted = Boolean(values.deleted_at)
+    const isDisabled = isSubmitting || isDeleted
 
     return (
         <FormikForm
@@ -47,9 +49,12 @@ export default function ProductForm({
                     children: 'Nonaktifkan Produk',
                     confirmationText:
                         'Produk yang dinonaktifkan tidak akan muncul di daftar produk',
-                    disabled: isDisabled || Boolean(values.deleted_at),
+                    disabled: isDisabled,
                     onClick:
-                        canDelete && values.id && status?.handleDelete
+                        canDelete &&
+                        values.id &&
+                        !isDeleted &&
+                        status?.handleDelete
                             ? () => {
                                   setSubmitting(true)
                                   void status
@@ -71,8 +76,24 @@ export default function ProductForm({
                         mb: 1,
                     }}>
                     Produk telah dinonaaktifkan pada tanggal{' '}
-                    {toDmy(values.deleted_at)}, silahkan klik tombol
-                    &quot;simpan&quot; untuk mengaktifkan kembali
+                    {toDmy(values.deleted_at)}.
+                    {canDelete && values.id && status?.handleRestore && (
+                        <Button
+                            disabled={isSubmitting}
+                            onClick={async () => {
+                                setSubmitting(true)
+                                try {
+                                    await status.handleRestore()
+                                } catch {
+                                    // The API client displays the request error.
+                                } finally {
+                                    setSubmitting(false)
+                                }
+                            }}
+                            type="button">
+                            Aktifkan Kembali
+                        </Button>
+                    )}
                 </Alert>
             )}
 

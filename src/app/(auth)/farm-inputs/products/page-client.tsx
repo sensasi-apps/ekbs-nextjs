@@ -119,6 +119,18 @@ export default function PageClient() {
                                     mutate()
                                     handleClose()
                                 }),
+                        handleRestore: () =>
+                            axios
+                                .post(
+                                    ApiUrlEnum.RESTORE_PRODUCT.replace(
+                                        '$1',
+                                        String(initialFormikValues.id),
+                                    ),
+                                )
+                                .then(() => {
+                                    mutate()
+                                    handleClose()
+                                }),
                     }}
                     initialValues={initialFormikValues}
                     onReset={handleClose}
