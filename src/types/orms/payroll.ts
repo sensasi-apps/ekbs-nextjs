@@ -10,6 +10,7 @@ export default interface PayrollORM {
     at: Ymd
     type: PayrollType
     note: string
+    item_names?: string[]
     cash_uuid: UUID | null
     processed_at: Ymd | null
     processed_by_user_uuid: Ymd | null

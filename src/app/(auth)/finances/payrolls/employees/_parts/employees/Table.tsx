@@ -312,6 +312,7 @@ export default function PayrollsEmployeesTable({
                                         })
                                 }}
                                 isDeleting={deleting}
+                                itemNames={data.item_names}
                                 setErrors={setErrors}
                             />
                         )}
