@@ -37,9 +37,11 @@ export default function PayrollEmployeeDetailsForm({
     isSubmitting,
     handleDelete,
     isDeleting,
+    itemNames = [],
 }: FormikProps<FormikValues> & {
     handleDelete: () => void
     isDeleting: boolean
+    itemNames?: string[]
 }) {
     const isPropcessing = isSubmitting || isDeleting
     const isDisabled = isPropcessing
@@ -167,34 +169,28 @@ export default function PayrollEmployeeDetailsForm({
                                                                 newValue ?? '',
                                                             )
                                                         }
-                                                        options={[
-                                                            'Gaji Pokok',
-                                                            'T. Jabatan',
-                                                            'T. Transportasi',
-                                                            'T. Makan',
-                                                            'T. Komunikasi',
-                                                            'SPP',
-                                                            'Arisan',
-                                                            'PPh 21',
-                                                            'Lembur',
-                                                        ]}
+                                                        onInputChange={(
+                                                            _,
+                                                            input,
+                                                            reason,
+                                                        ) => {
+                                                            if (
+                                                                reason ===
+                                                                'input'
+                                                            ) {
+                                                                setFieldValue(
+                                                                    name,
+                                                                    input,
+                                                                )
+                                                            }
+                                                        }}
+                                                        options={itemNames}
                                                         renderInput={params => (
                                                             <TextField
                                                                 {...params}
                                                                 label="Nama"
                                                                 margin="none"
                                                                 name={name}
-                                                                onChange={({
-                                                                    target,
-                                                                }) =>
-                                                                    debounce(
-                                                                        () =>
-                                                                            setFieldValue(
-                                                                                name,
-                                                                                target.value,
-                                                                            ),
-                                                                    )
-                                                                }
                                                                 {...errorsToHelperTextObj(
                                                                     (
                                                                         errors as LaravelValidationException['errors']

@@ -1,10 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react'
 import { Formik } from 'formik'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import '@/test-utils/mock-setup'
 import PayrollEmployeeDetailsForm, { type FormikValues } from './DetailForm'
 
-test('submits an autocomplete selection', async () => {
+afterEach(cleanup)
+
+test.each([
+    'SPP',
+    'Bonus panen',
+])('submits the payroll item name %s', async name => {
     const onSubmit = vi.fn()
 
     render(
@@ -27,13 +38,20 @@ test('submits an autocomplete selection', async () => {
                     {...formikProps}
                     handleDelete={vi.fn()}
                     isDeleting={false}
+                    itemNames={['SPP']}
                 />
             )}
         </Formik>,
     )
 
-    fireEvent.mouseDown(screen.getByRole('combobox'))
-    fireEvent.click(screen.getByRole('option', { name: 'SPP' }))
+    const input = screen.getByRole('combobox')
+    if (name === 'SPP') {
+        fireEvent.mouseDown(input)
+        fireEvent.click(screen.getByRole('option', { name }))
+    } else {
+        fireEvent.change(input, { target: { value: name } })
+        fireEvent.blur(input)
+    }
     fireEvent.submit(document.getElementById('employee-details-form')!)
 
     await waitFor(() => {
@@ -41,7 +59,7 @@ test('submits an autocomplete selection', async () => {
             {
                 details: [
                     expect.objectContaining({
-                        name: 'SPP',
+                        name,
                     }),
                 ],
             },
