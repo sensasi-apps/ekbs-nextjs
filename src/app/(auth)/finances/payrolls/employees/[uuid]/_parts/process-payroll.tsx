@@ -98,6 +98,14 @@ export default function ProcessPayrollForm({
     }
 
     const isDisabled = loading || Boolean(data.processed_at)
+    const hasEditablePayItems = data.users?.some(user =>
+        user.details?.some(
+            detail =>
+                (detail.payroll_user_detailable_type ?? null) === null &&
+                detail.payroll_user_detailable_id === null,
+        ),
+    )
+    const showTypeHelp = hasEditablePayItems && !data.processed_at
 
     return (
         <Grid container spacing={4}>
@@ -121,7 +129,10 @@ export default function ProcessPayrollForm({
                 <FormControl fullWidth margin="dense" required size="small">
                     <InputLabel id="type-select-label">Jenis</InputLabel>
                     <Select
-                        disabled={isDisabled}
+                        aria-describedby={
+                            showTypeHelp ? 'payroll-type-help' : undefined
+                        }
+                        disabled={isDisabled || hasEditablePayItems}
                         id="type-select"
                         label="Jenis"
                         labelId="type-select-label"
@@ -139,6 +150,12 @@ export default function ProcessPayrollForm({
                             ),
                         )}
                     </Select>
+                    {showTypeHelp && (
+                        <FormHelperText id="payroll-type-help">
+                            Jenis penggajian dikunci setelah ada rincian gaji
+                            yang bisa diedit.
+                        </FormHelperText>
+                    )}
                 </FormControl>
 
                 <TextField

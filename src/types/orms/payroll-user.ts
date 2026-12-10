@@ -20,4 +20,5 @@ type PayrollUserDetail = {
     name: string
     amount_rp: number
     payroll_user_detailable_id: UUID | null
+    payroll_user_detailable_type?: string | null
 }

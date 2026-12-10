@@ -258,15 +258,16 @@ export default function PayrollEmployeeDetailsForm({
 
                                     <span>
                                         <IconButton
-                                            color="error"
-                                            disabled={
-                                                isDisabled ||
-                                                Boolean(
-                                                    detail.payroll_user_detailable_id,
-                                                )
+                                            aria-label={
+                                                detail.payroll_user_detailable_id
+                                                    ? 'Hapus angsuran dari penggajian'
+                                                    : 'Hapus rincian penggajian'
                                             }
+                                            color="error"
+                                            disabled={isDisabled}
                                             onClick={() => remove(index)}
-                                            size="small">
+                                            size="small"
+                                            type="button">
                                             <RemoveCircleIcon />
                                         </IconButton>
                                     </span>
