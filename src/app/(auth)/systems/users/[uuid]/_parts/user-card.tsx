@@ -14,7 +14,6 @@ import Typography from '@mui/material/Typography'
 import FlexBox from '@/components/flex-box'
 // global components
 import LoadingCenter from '@/components/loading-center'
-import Link from '@/components/next-link'
 import IsActiveDisplay from '@/components/User/IsActiveDisplay'
 import UserRoleChips from '@/components/User/RoleChips'
 // local components
@@ -89,9 +88,8 @@ export default function UserCard() {
                 <IsActiveDisplay isActive={userWithDetails?.is_active} />
 
                 <Box mt={2}>
-                    {/* @ts-expect-error IDK BRO `/public/profile/` is not detected as Route */}
                     <Chip
-                        component={Link}
+                        component="a"
                         href={`/public/profile/${uuid as string}`}
                         label={
                             <>
