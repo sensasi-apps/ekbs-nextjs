@@ -24,10 +24,15 @@ export default function ConfirmationDialogWithButton({
     const handleOpen = () => setOpen(true)
     const handleClose = () => setOpen(false)
     const handleConfirm = () => {
-        setLoading(true)
+        const pending = onConfirm()
+        if (!pending) {
+            handleClose()
+            return
+        }
 
-        onConfirm()
-            ?.then(handleClose)
+        setLoading(true)
+        pending
+            .then(handleClose)
             .catch(() => undefined)
             .finally(() => setLoading(false))
     }

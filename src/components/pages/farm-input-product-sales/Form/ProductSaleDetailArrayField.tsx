@@ -1,16 +1,16 @@
 // types
 
 // icons
-import AddCircleIcon from '@mui/icons-material/AddCircle'
-import RemoveCircleIcon from '@mui/icons-material/RemoveCircle'
+import Add from '@mui/icons-material/Add'
+import DeleteOutline from '@mui/icons-material/DeleteOutline'
 // materials
 import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
-import Grid from '@mui/material/Grid'
+import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import Skeleton from '@mui/material/Skeleton'
-import Tooltip from '@mui/material/Tooltip'
+
 import Typography from '@mui/material/Typography'
 // vendors
 import { FieldArray } from 'formik'
@@ -22,13 +22,21 @@ import NumericFormat from '@/components/numeric-format'
 import TextField from '@/components/text-field'
 import axios from '@/lib/axios'
 import DatatableEndpointEnum from '@/modules/farm-inputs/enums/datatable-endpoint'
-import Warehouse from '@/modules/farm-inputs/enums/warehouse'
+import type Warehouse from '@/modules/farm-inputs/enums/warehouse'
 import type Product from '@/modules/farm-inputs/types/orms/product'
 // utils
-import debounce from '@/utils/debounce'
+
 import errorsToHelperTextObj from '@/utils/errors-to-helper-text-obj'
 import numberToCurrency from '@/utils/number-to-currency'
-import { EMPTY_FORM_DATA } from '../Form'
+import type { EMPTY_FORM_DATA } from '../Form'
+
+export function defaultSalePrice(
+    product: Product | null,
+    warehouse?: Warehouse | null,
+) {
+    return product?.warehouses.find(item => item.warehouse === warehouse)
+        ?.default_sell_price
+}
 
 const ProductSaleDetailArrayField = memo(function ProductSaleDetailArrayField({
     warehouse,
@@ -54,247 +62,176 @@ const ProductSaleDetailArrayField = memo(function ProductSaleDetailArrayField({
             name="product_sale_details"
             render={({ replace, push, remove }) => (
                 <>
-                    <Typography component="div" mb={0.5} mt={2} variant="h6">
-                        Daftar Barang
-                        <Tooltip arrow placement="top" title="Tambah">
-                            <span>
-                                <IconButton
-                                    color="success"
-                                    disabled={disabled}
-                                    onClick={() => push({})}
-                                    size="small">
-                                    <AddCircleIcon />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
-                    </Typography>
-
+                    <Box
+                        alignItems="center"
+                        display="flex"
+                        justifyContent="space-between">
+                        <Typography
+                            component="h3"
+                            fontWeight={600}
+                            variant="subtitle1">
+                            Daftar barang
+                        </Typography>
+                        <Button
+                            disabled={disabled}
+                            onClick={() =>
+                                push({
+                                    product: null,
+                                    product_id: null,
+                                    rowKey: crypto.randomUUID(),
+                                })
+                            }
+                            size="small"
+                            startIcon={<Add />}>
+                            Tambah barang
+                        </Button>
+                    </Box>
                     {product_sale_details?.map((row, index) => (
                         <Box
-                            display="flex"
-                            gap={1}
-                            key={row.product_id}
-                            mb={1.5}>
-                            <Tooltip arrow placement="top" title="Hapus">
-                                <span>
-                                    <IconButton
-                                        color="error"
-                                        disabled={index === 0 || disabled}
-                                        onClick={() => remove(index)}>
-                                        <RemoveCircleIcon />
-                                    </IconButton>
-                                </span>
-                            </Tooltip>
-
-                            <Grid container spacing={1}>
-                                <Grid
-                                    display="flex"
-                                    flexDirection="column"
-                                    gap={1}
-                                    size={{
-                                        sm: 8,
-                                        xs: 12,
-                                    }}>
-                                    {isLoading ? (
-                                        <Skeleton
-                                            height="2.5em"
-                                            variant="rounded"
-                                        />
-                                    ) : (
-                                        <Autocomplete
-                                            disabled={disabled}
-                                            getOptionLabel={(option: Product) =>
-                                                `#${option.id} - ${option.name}`
-                                            }
-                                            isOptionEqualToValue={(
-                                                option,
-                                                value,
-                                            ) => option.id === value.id}
-                                            onChange={(_, product) => {
-                                                const rp_per_unit = warehouse
-                                                    ? product?.warehouses.find(
-                                                          w =>
-                                                              w.warehouse ===
-                                                              warehouse,
-                                                      )?.default_sell_price
-                                                    : undefined
-
-                                                replace(index, {
-                                                    ...row,
+                            key={row.rowKey}
+                            sx={{
+                                borderBottom: 1,
+                                borderColor: 'divider',
+                                display: 'grid',
+                                gap: 1.5,
+                                gridTemplateColumns: {
+                                    md: 'minmax(0, 1fr) 125px 170px',
+                                    xs: 'minmax(0, 2fr) minmax(0, 3fr)',
+                                },
+                                py: 1.5,
+                            }}>
+                            <Box
+                                sx={{
+                                    gridColumn: { md: 'auto', xs: '1 / -1' },
+                                    minWidth: 0,
+                                }}>
+                                {isLoading ? (
+                                    <Skeleton
+                                        height="2.5em"
+                                        variant="rounded"
+                                    />
+                                ) : (
+                                    <Autocomplete
+                                        disabled={disabled}
+                                        getOptionLabel={(option: Product) =>
+                                            `#${option.id} - ${option.name}`
+                                        }
+                                        isOptionEqualToValue={(option, value) =>
+                                            option.id === value.id
+                                        }
+                                        onChange={(_, product) => {
+                                            replace(index, {
+                                                ...row,
+                                                product,
+                                                product_id: product?.id,
+                                                rp_per_unit: defaultSalePrice(
                                                     product,
-                                                    product_id: product?.id,
-                                                    rp_per_unit: rp_per_unit,
-                                                })
-                                            }}
-                                            options={products}
-                                            renderInput={params => (
-                                                <TextField
-                                                    {...params}
-                                                    label="Nama Barang"
-                                                    margin="none"
-                                                    {...errorsToHelperTextObj(
-                                                        errors[
-                                                            `product_sale_details.${index}.product_id`
-                                                        ],
-                                                    )}
-                                                />
-                                            )}
-                                            value={
-                                                products.find(
-                                                    p =>
-                                                        p.id === row.product_id,
-                                                ) ?? null
-                                            }
-                                        />
-                                    )}
-
-                                    <Box>
-                                        <Grid container spacing={1}>
-                                            <Grid
-                                                size={{
-                                                    sm: 4,
-                                                    xs: 12,
-                                                }}>
-                                                <NumericFormat
-                                                    allowNegative
-                                                    disabled={disabled}
-                                                    InputProps={{
-                                                        endAdornment: (
-                                                            <InputAdornment position="end">
-                                                                {
-                                                                    row.product
-                                                                        ?.unit
-                                                                }
-                                                            </InputAdornment>
-                                                        ),
-                                                    }}
-                                                    label="Jumlah"
-                                                    margin="none"
-                                                    min="1"
-                                                    onValueChange={({
-                                                        floatValue,
-                                                    }) =>
-                                                        debounce(() =>
-                                                            replace(index, {
-                                                                ...row,
-                                                                qty: Math.abs(
-                                                                    floatValue ??
-                                                                        0,
-                                                                ),
-                                                            }),
-                                                        )
-                                                    }
-                                                    value={
-                                                        row.qty
-                                                            ? Math.abs(row.qty)
-                                                            : ''
-                                                    }
-                                                    {...errorsToHelperTextObj(
-                                                        errors[
-                                                            `product_sale_details.${index}.qty`
-                                                        ],
-                                                    )}
-                                                />
-                                            </Grid>
-
-                                            <Grid
-                                                size={{
-                                                    sm: 4,
-                                                    xs: 12,
-                                                }}>
-                                                <NumericFormat
-                                                    disabled={disabled}
-                                                    InputProps={{
-                                                        startAdornment: (
-                                                            <RpInputAdornment />
-                                                        ),
-                                                    }}
-                                                    label="Harga"
-                                                    margin="none"
-                                                    min="1"
-                                                    onValueChange={({
-                                                        floatValue,
-                                                    }) =>
-                                                        debounce(() =>
-                                                            replace(index, {
-                                                                ...row,
-                                                                rp_per_unit:
-                                                                    floatValue,
-                                                            }),
-                                                        )
-                                                    }
-                                                    value={row.rp_per_unit}
-                                                    {...errorsToHelperTextObj(
-                                                        errors[
-                                                            `product_sale_details.${index}.rp_per_unit`
-                                                        ],
-                                                    )}
-                                                />
-                                            </Grid>
-                                        </Grid>
-                                    </Box>
-                                </Grid>
-
-                                <Grid
-                                    size={{
-                                        sm: 4,
-                                        xs: 12,
-                                    }}
-                                    sx={{
-                                        '& .MuiInputBase-root': {
-                                            height: '100%',
-                                        },
-                                    }}>
-                                    <NumericFormat
-                                        allowNegative
-                                        disabled
-                                        InputProps={{
-                                            startAdornment: (
-                                                <RpInputAdornment />
-                                            ),
+                                                    warehouse,
+                                                ),
+                                            })
                                         }}
-                                        label="Subtotal"
-                                        margin="none"
-                                        required={false}
-                                        sx={{
-                                            height: '100%',
-                                        }}
+                                        options={products}
+                                        renderInput={params => (
+                                            <TextField
+                                                {...params}
+                                                label="Nama Barang"
+                                                margin="none"
+                                                size="small"
+                                                {...errorsToHelperTextObj(
+                                                    errors[
+                                                        `product_sale_details.${index}.product_id`
+                                                    ],
+                                                )}
+                                            />
+                                        )}
                                         value={
-                                            row.qty && row.rp_per_unit
-                                                ? Math.abs(row.qty) *
-                                                  row.rp_per_unit
-                                                : ''
+                                            products.find(
+                                                p => p.id === row.product_id,
+                                            ) ?? null
                                         }
                                     />
-                                </Grid>
-                            </Grid>
-                        </Box>
-                    ))}
-
-                    <Box display="flex" gap={2} justifyContent="end">
-                        <Typography
-                            color="gray"
-                            component="span"
-                            fontWeight="bold"
-                            variant="h6">
-                            TOTAL
-                        </Typography>
-
-                        <Typography
-                            component="span"
-                            fontWeight="bold"
-                            variant="h6">
-                            {numberToCurrency(
-                                product_sale_details?.reduce(
-                                    (acc, row) =>
-                                        acc +
+                                )}
+                            </Box>
+                            <NumericFormat
+                                allowNegative
+                                disabled={disabled}
+                                InputProps={{
+                                    endAdornment: (
+                                        <InputAdornment position="end">
+                                            {row.product?.unit}
+                                        </InputAdornment>
+                                    ),
+                                }}
+                                label="Jumlah"
+                                margin="none"
+                                min="1"
+                                onValueChange={({ floatValue }, source) => {
+                                    if (source.source === 'event')
+                                        replace(index, {
+                                            ...row,
+                                            qty: Math.abs(floatValue ?? 0),
+                                        })
+                                }}
+                                size="small"
+                                value={row.qty ? Math.abs(row.qty) : ''}
+                                {...errorsToHelperTextObj(
+                                    errors[`product_sale_details.${index}.qty`],
+                                )}
+                            />
+                            <NumericFormat
+                                disabled={disabled}
+                                InputProps={{
+                                    startAdornment: <RpInputAdornment />,
+                                }}
+                                label="Harga"
+                                margin="none"
+                                min="1"
+                                onValueChange={({ floatValue }, source) => {
+                                    if (source.source === 'event')
+                                        replace(index, {
+                                            ...row,
+                                            rp_per_unit: floatValue,
+                                        })
+                                }}
+                                size="small"
+                                value={row.rp_per_unit ?? ''}
+                                {...errorsToHelperTextObj(
+                                    errors[
+                                        `product_sale_details.${index}.rp_per_unit`
+                                    ],
+                                )}
+                            />
+                            <Box
+                                sx={{
+                                    alignItems: 'center',
+                                    display: 'flex',
+                                    gap: 1,
+                                    gridColumn: '1 / -1',
+                                }}>
+                                {index > 0 && !disabled && (
+                                    <IconButton
+                                        aria-label={`Hapus barang ${index + 1}`}
+                                        color="error"
+                                        onClick={() => remove(index)}
+                                        size="small">
+                                        <DeleteOutline fontSize="small" />
+                                    </IconButton>
+                                )}
+                                <Typography
+                                    color="text.secondary"
+                                    ml="auto"
+                                    variant="body2">
+                                    Subtotal
+                                </Typography>
+                                <Typography fontWeight={600} variant="body2">
+                                    {numberToCurrency(
                                         Math.abs(row.qty ?? 0) *
                                             (row.rp_per_unit ?? 0),
-                                    0,
-                                ) ?? 0,
-                            )}
-                        </Typography>
-                    </Box>
+                                    )}
+                                </Typography>
+                            </Box>
+                        </Box>
+                    ))}
                 </>
             )}
         />

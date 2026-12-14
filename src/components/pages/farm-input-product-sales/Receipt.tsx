@@ -41,7 +41,7 @@ const ProductSaleReceipt = memo(function ProductSaleReceipt({
         payment_method === 'cash'
             ? 'Tunai'
             : payment_method === 'installment'
-              ? `Potong TBS (${n_term}x)`
+              ? `Angsuran (${n_term}x)`
               : payment_method === 'wallet'
                 ? 'E-Wallet'
                 : payment_method === 'businessUnit'

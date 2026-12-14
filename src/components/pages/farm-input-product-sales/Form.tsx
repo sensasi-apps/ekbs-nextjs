@@ -12,11 +12,8 @@ import FormLabel from '@mui/material/FormLabel'
 import Grid from '@mui/material/GridLegacy'
 import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
-import InputLabel from '@mui/material/InputLabel'
-import MenuItem from '@mui/material/MenuItem'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
-import Select from '@mui/material/Select'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
@@ -29,7 +26,6 @@ import useSWR from 'swr'
 import DatePicker from '@/components/date-picker'
 import FormikForm from '@/components/formik-form'
 import SelectFromApi from '@/components/Global/SelectFromApi'
-import LoadingAdornment from '@/components/input-adornments/loading'
 import RpInputAdornment from '@/components/input-adornments/rp'
 import NumericFormat from '@/components/numeric-format'
 import TextField from '@/components/text-field'
@@ -54,7 +50,9 @@ import errorsToHelperTextObj from '@/utils/errors-to-helper-text-obj'
 import numberToCurrency from '@/utils/number-to-currency'
 // components
 import CreditorCard from '../user-loans/creditor-card'
-import ProductSaleDetailArrayField from './Form/ProductSaleDetailArrayField'
+import ProductSaleDetailArrayField, {
+    defaultSalePrice,
+} from './Form/ProductSaleDetailArrayField'
 
 const ProductSaleForm = memo(function ProductSaleForm({
     dirty,
@@ -73,6 +71,7 @@ const ProductSaleForm = memo(function ProductSaleForm({
     },
     status,
     setFieldValue,
+    setValues,
 }: FormikProps<typeof EMPTY_FORM_DATA>) {
     const typedStatus: null | ProductSaleORM = status
     const { uuid, buyer_user, short_uuid, is_paid } = typedStatus ?? {}
@@ -149,7 +148,16 @@ const ProductSaleForm = memo(function ProductSaleForm({
             )}
 
             <Fade in={isNeedToDetermineWarehouse} unmountOnExit>
-                <FormControl disabled={isDisabled} size="small">
+                <FormControl
+                    disabled={isDisabled}
+                    size="small"
+                    sx={{
+                        alignItems: { sm: 'center' },
+                        display: 'flex',
+                        flexDirection: { sm: 'row', xs: 'column' },
+                        gap: 1.5,
+                        mb: 1,
+                    }}>
                     <FormLabel id="gudang-buttons-group-label">
                         Gudang
                     </FormLabel>
@@ -159,8 +167,23 @@ const ProductSaleForm = memo(function ProductSaleForm({
                         color="primary"
                         disabled={isDisabled}
                         exclusive
-                        onChange={(_, value) =>
-                            setFieldValue('warehouse', value)
+                        onChange={(_, value: Warehouse | null) =>
+                            setValues(values => ({
+                                ...values,
+                                product_sale_details:
+                                    values.product_sale_details?.map(row =>
+                                        row.product
+                                            ? {
+                                                  ...row,
+                                                  rp_per_unit: defaultSalePrice(
+                                                      row.product,
+                                                      value,
+                                                  ),
+                                              }
+                                            : row,
+                                    ),
+                                warehouse: value ?? undefined,
+                            }))
                         }
                         size="small"
                         value={warehouse}>
@@ -186,7 +209,9 @@ const ProductSaleForm = memo(function ProductSaleForm({
                         }
                         slotProps={{
                             textField: {
+                                margin: 'dense',
                                 name: 'at',
+                                size: 'small',
                                 ...errorsToHelperTextObj(errors.at),
                             },
                         }}
@@ -197,7 +222,7 @@ const ProductSaleForm = memo(function ProductSaleForm({
                     <UserAutocomplete
                         disabled={isDisabled}
                         fullWidth
-                        label="Pengguna"
+                        label="Pembeli"
                         onChange={(_, user) => {
                             setUserAutocompleteValue(user)
                             setFieldValue('buyer_user_uuid', user?.uuid)
@@ -223,92 +248,98 @@ const ProductSaleForm = memo(function ProductSaleForm({
                 component={TextFieldFastableComponent}
                 disabled={isDisabled}
                 label="Catatan"
+                margin="dense"
+                minRows={1}
                 multiline
                 name="note"
                 required={false}
-                rows={2}
+                size="small"
                 {...errorsToHelperTextObj(errors.note)}
             />
 
-            <ProductSaleDetailArrayField
-                data={product_sale_details}
-                disabled={isDisabled}
-                errors={errors}
-                warehouse={warehouse ?? warehouseAuto}
-            />
+            <Box sx={{ borderColor: 'divider', borderTop: 1, mt: 2, pt: 1.5 }}>
+                <ProductSaleDetailArrayField
+                    data={product_sale_details}
+                    disabled={isDisabled}
+                    errors={errors}
+                    warehouse={warehouse ?? warehouseAuto}
+                />
 
+                <Box
+                    alignItems="baseline"
+                    display="flex"
+                    justifyContent="space-between"
+                    py={1.5}>
+                    <Typography color="text.secondary" variant="body2">
+                        Total barang
+                    </Typography>
+                    <Typography fontWeight={600} variant="subtitle1">
+                        {numberToCurrency(totalRp)}
+                    </Typography>
+                </Box>
+            </Box>
             <FormControl
                 disabled={isDisabled}
                 error={Boolean(errors.payment_method)}
-                margin="normal"
+                fullWidth
                 required
-                size="small"
-                style={{
-                    alignItems: 'center',
-                    display: 'flex',
-                }}>
-                <FormLabel id="payment_method">Metode Pembayaran</FormLabel>
-
+                size="small">
+                <FormLabel
+                    id="payment_method"
+                    sx={{ color: 'text.primary', fontWeight: 600, mb: 1 }}>
+                    Metode pembayaran
+                </FormLabel>
                 <RadioGroup
                     aria-labelledby="payment_method"
                     name="payment_method"
                     onChange={({ target: { value } }) =>
                         setFieldValue('payment_method', value)
                     }
-                    row
-                    value={payment_method}>
+                    sx={{
+                        '& .MuiFormControlLabel-root': {
+                            '&:focus-within': {
+                                outline: '2px solid',
+                                outlineColor: 'primary.main',
+                            },
+                            '&:has(:checked)': {
+                                bgcolor: 'action.selected',
+                                borderColor: 'primary.main',
+                            },
+                            border: 1,
+                            borderColor: 'divider',
+                            borderRadius: 1,
+                            m: 0,
+                            minHeight: 44,
+                            pr: 1,
+                        },
+                        display: 'grid',
+                        gap: 1,
+                        gridTemplateColumns: {
+                            sm: 'repeat(3, 1fr)',
+                            xs: '1fr',
+                        },
+                    }}
+                    value={payment_method ?? ''}>
                     <FormControlLabel
                         control={<Radio required size="small" />}
                         label="Tunai"
                         value="cash"
                     />
-
-                    <div>
-                        <FormControlLabel
-                            control={
-                                <Radio
-                                    disabled={
-                                        !userAutocompleteValue?.uuid ||
-                                        !wallet ||
-                                        !isBalanceEnough ||
-                                        isDisabled
-                                    }
-                                    size="small"
-                                />
-                            }
-                            label={
-                                <>
-                                    <span>Wallet</span>
-
-                                    {isWalletLoading && (
-                                        <div style={{ marginTop: '.7rem' }}>
-                                            <LoadingAdornment show />
-                                        </div>
-                                    )}
-
-                                    {userAutocompleteValue?.uuid &&
-                                        !is_paid && (
-                                            <Typography
-                                                color={
-                                                    isBalanceEnough
-                                                        ? undefined
-                                                        : 'error.main'
-                                                }
-                                                component="div"
-                                                variant="caption">
-                                                {wallet?.balance
-                                                    ? numberToCurrency(
-                                                          wallet.balance,
-                                                      )
-                                                    : ''}
-                                            </Typography>
-                                        )}
-                                </>
-                            }
-                            value="wallet"
-                        />
-                    </div>
-
+                    <FormControlLabel
+                        control={
+                            <Radio
+                                disabled={
+                                    !userAutocompleteValue?.uuid ||
+                                    !wallet ||
+                                    !isBalanceEnough ||
+                                    isDisabled
+                                }
+                                size="small"
+                            />
+                        }
+                        label="Wallet"
+                        value="wallet"
+                    />
                     <FormControlLabel
                         control={
                             <Radio
@@ -318,11 +349,27 @@ const ProductSaleForm = memo(function ProductSaleForm({
                                 size="small"
                             />
                         }
-                        label="Potong TBS"
+                        label="Angsuran"
                         value="installment"
                     />
                 </RadioGroup>
-
+                {userAutocompleteValue?.uuid &&
+                    !is_paid &&
+                    (isWalletLoading || wallet) && (
+                        <Typography
+                            color={
+                                isWalletLoading || isBalanceEnough
+                                    ? 'text.secondary'
+                                    : 'error.main'
+                            }
+                            mt={1}
+                            variant="body2">
+                            {isWalletLoading
+                                ? 'Memuat saldo wallet…'
+                                : 'Saldo wallet ' +
+                                  numberToCurrency(wallet?.balance ?? 0)}
+                        </Typography>
+                    )}
                 {errors.payment_method && (
                     <FormHelperText>{errors.payment_method}</FormHelperText>
                 )}
@@ -331,14 +378,26 @@ const ProductSaleForm = memo(function ProductSaleForm({
             {payment_method === 'installment' && (
                 <>
                     {userAutocompleteValue?.uuid && !is_paid && (
-                        <CreditorCard data={userAutocompleteValue} />
+                        <Box mt={2}>
+                            <CreditorCard data={userAutocompleteValue} />
+                        </Box>
                     )}
 
-                    <Typography component="div" mt={2} variant="h6">
-                        Rincian Potongan TBS
+                    <Typography
+                        component="div"
+                        fontWeight={600}
+                        mt={2}
+                        variant="subtitle1">
+                        Rincian angsuran
                     </Typography>
 
-                    <Box display="flex" gap={1} mt={1}>
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gap: 1.5,
+                            gridTemplateColumns: { sm: '1fr 1fr', xs: '1fr' },
+                            mt: 1.5,
+                        }}>
                         <NumericFormat
                             disabled={isDisabled}
                             InputProps={{
@@ -349,10 +408,12 @@ const ProductSaleForm = memo(function ProductSaleForm({
                                 ),
                             }}
                             label="Jasa"
+                            margin="none"
                             name="interest_percent"
                             onValueChange={({ floatValue }) =>
                                 setFieldValue('interest_percent', floatValue)
                             }
+                            size="small"
                             value={interest_percent}
                             {...errorsToHelperTextObj(errors.interest_percent)}
                         />
@@ -360,172 +421,141 @@ const ProductSaleForm = memo(function ProductSaleForm({
                         <NumericFormat
                             decimalScale={0}
                             disabled={isDisabled}
+                            InputProps={{
+                                endAdornment: (
+                                    <InputAdornment position="end">
+                                        {n_term_unit === 'minggu'
+                                            ? 'minggu'
+                                            : 'bulan'}
+                                    </InputAdornment>
+                                ),
+                            }}
                             inputProps={{
                                 maxLength: 2,
                                 minLength: 1,
                             }}
                             label="Jangka Waktu"
+                            margin="none"
                             min={1}
                             name="n_term"
                             onValueChange={({ floatValue }) =>
                                 setFieldValue('n_term', floatValue)
                             }
+                            size="small"
                             value={n_term}
                             {...errorsToHelperTextObj(errors.n_term)}
                         />
-
-                        <FormControl
-                            disabled={isDisabled}
-                            error={Boolean(errors.n_term_unit)}
-                            fullWidth
-                            margin="dense"
-                            required>
-                            <InputLabel size="small">
-                                Satuan Waktu Angsuran
-                            </InputLabel>
-
-                            <Select
-                                label="Satuan Waktu Angsuran"
-                                name="n_term_unit"
-                                onChange={({ target: { value } }) =>
-                                    setFieldValue('n_term_unit', value)
-                                }
-                                required
-                                size="small"
-                                value={n_term_unit}>
-                                <MenuItem value="minggu">Minggu</MenuItem>
-                                <MenuItem value="bulan">Bulan</MenuItem>
-                            </Select>
-                            {errors.n_term_unit && (
-                                <FormHelperText>
-                                    {errors.n_term_unit}
-                                </FormHelperText>
-                            )}
-                        </FormControl>
                     </Box>
-
-                    <Box
-                        alignItems="flex-end"
-                        display="flex"
-                        gap={1.5}
-                        justifyContent="end">
-                        <Typography
-                            color="gray"
-                            component="span"
-                            fontWeight="bold"
-                            variant="h6">
-                            TOTAL KESELURUHAN
-                        </Typography>
-
-                        <Typography component="span" variant="h6">
-                            {numberToCurrency(
-                                totalRp +
-                                    Math.ceil(
-                                        totalRp *
-                                            ((interest_percent ?? 0) / 100),
-                                    ) *
-                                        (n_term ?? 0),
-                            )}
-                        </Typography>
-                    </Box>
+                    {errors.n_term_unit && (
+                        <FormHelperText error>
+                            {errors.n_term_unit}
+                        </FormHelperText>
+                    )}
                 </>
             )}
-
             {payment_method === 'cash' && (
-                <>
-                    <Grid alignItems="end" container mt={1} spacing={1.5}>
-                        <Grid item textAlign="end" xs={9}>
-                            <Typography
-                                color="gray"
-                                component="div"
-                                fontWeight="bold"
-                                variant="h6">
-                                TOTAL KESELURUHAN
-                            </Typography>
-                        </Grid>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: 1.5,
+                        gridTemplateColumns: { sm: '1fr 2fr', xs: '1fr' },
+                        mt: 2,
+                    }}>
+                    <NumericFormat
+                        allowNegative
+                        decimalScale={0}
+                        disabled={isDisabled}
+                        InputProps={{
+                            endAdornment: (
+                                <InputAdornment position="end">
+                                    <IconButton
+                                        aria-label="Bulatkan ke ribuan"
+                                        color="primary"
+                                        disabled={isDisabled}
+                                        onClick={() =>
+                                            setFieldValue(
+                                                'adjustment_rp',
+                                                Math.ceil(totalRp / 1000) *
+                                                    1000 -
+                                                    totalRp,
+                                            )
+                                        }
+                                        size="small">
+                                        <AutoFixHighIcon />
+                                    </IconButton>
+                                </InputAdornment>
+                            ),
+                            startAdornment: <RpInputAdornment />,
+                            sx: {
+                                paddingRight: 0,
+                            },
+                        }}
+                        inputProps={{
+                            maxLength: 3,
+                            minLength: 1,
+                        }}
+                        label="Penyesuaian"
+                        margin="none"
+                        name="adjustment_rp"
+                        onValueChange={({ floatValue }) =>
+                            debounce(() =>
+                                setFieldValue('adjustment_rp', floatValue),
+                            )
+                        }
+                        size="small"
+                        value={adjustment_rp}
+                        {...errorsToHelperTextObj(errors.adjustment_rp)}
+                    />
 
-                        <Grid item xs={3}>
-                            <NumericFormat
-                                allowNegative
-                                decimalScale={0}
-                                disabled={isDisabled}
-                                InputProps={{
-                                    endAdornment: (
-                                        <InputAdornment position="end">
-                                            <IconButton
-                                                color="warning"
-                                                disabled={isDisabled}
-                                                onClick={() =>
-                                                    setFieldValue(
-                                                        'adjustment_rp',
-                                                        Math.ceil(
-                                                            totalRp / 1000,
-                                                        ) *
-                                                            1000 -
-                                                            totalRp,
-                                                    )
-                                                }
-                                                size="small">
-                                                <AutoFixHighIcon />
-                                            </IconButton>
-                                        </InputAdornment>
-                                    ),
-                                    startAdornment: <RpInputAdornment />,
-                                    sx: {
-                                        paddingRight: 0,
-                                    },
-                                }}
-                                inputProps={{
-                                    maxLength: 3,
-                                    minLength: 1,
-                                }}
-                                label="Penyesuaian"
-                                name="adjustment_rp"
-                                onValueChange={({ floatValue }) =>
-                                    debounce(() =>
-                                        setFieldValue(
-                                            'adjustment_rp',
-                                            floatValue,
-                                        ),
-                                    )
-                                }
-                                value={adjustment_rp}
-                                {...errorsToHelperTextObj(errors.adjustment_rp)}
-                            />
-
-                            <Typography component="div" variant="h6">
-                                {numberToCurrency(
-                                    totalRp + (adjustment_rp ?? 0),
-                                )}
-                            </Typography>
-                        </Grid>
-                    </Grid>
-
-                    <div
-                        style={{
-                            marginBottom: '1rem',
-                            marginTop: '1rem',
-                        }}>
-                        <SelectFromApi
-                            disabled={isDisabled}
-                            endpoint="/data/cashes"
-                            label="Telah Dibayar Ke Kas"
-                            margin="dense"
-                            onValueChange={({ uuid }: CashType) =>
-                                setFieldValue('cashable_uuid', uuid)
-                            }
-                            required
-                            selectProps={{
-                                name: 'cashable_uuid',
-                                value: cashable_uuid,
-                            }}
-                            size="small"
-                            {...errorsToHelperTextObj(errors.cashable_uuid)}
-                        />
-                    </div>
-                </>
+                    <SelectFromApi
+                        disabled={isDisabled}
+                        endpoint="/data/cashes"
+                        label="Telah Dibayar Ke Kas"
+                        margin="none"
+                        onValueChange={({ uuid }: CashType) =>
+                            setFieldValue('cashable_uuid', uuid)
+                        }
+                        required
+                        selectProps={{
+                            name: 'cashable_uuid',
+                            value: cashable_uuid,
+                        }}
+                        size="small"
+                        {...errorsToHelperTextObj(errors.cashable_uuid)}
+                    />
+                </Box>
             )}
-
+            {(payment_method === 'cash' ||
+                payment_method === 'installment') && (
+                <Box
+                    sx={{
+                        alignItems: 'baseline',
+                        borderBlock: '1px solid',
+                        borderColor: 'divider',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                        justifyContent: 'space-between',
+                        mt: 2,
+                        py: 1.5,
+                    }}>
+                    <Typography fontWeight={600}>Total pembayaran</Typography>
+                    <Typography
+                        color="primary.main"
+                        fontWeight={700}
+                        variant="h6">
+                        {numberToCurrency(
+                            totalRp +
+                                (payment_method === 'cash'
+                                    ? (adjustment_rp ?? 0)
+                                    : Math.ceil(
+                                          totalRp *
+                                              ((interest_percent ?? 0) / 100),
+                                      ) * (n_term ?? 0)),
+                        )}
+                    </Typography>
+                </Box>
+            )}
             {isAuthHasRole(Role.FARM_INPUT_MANAGER) && !isNew && (
                 <UserActivityLogs
                     data={typedStatus?.user_activity_logs ?? []}
@@ -544,6 +574,7 @@ export const EMPTY_FORM_DATA: Partial<{
     warehouse: ProductMovement['warehouse']
 
     product_sale_details: {
+        rowKey: string | number
         product_id: null | number
         product: null | ProductType
         qty?: number
@@ -564,6 +595,7 @@ export const EMPTY_FORM_DATA: Partial<{
     buyer_user_uuid: null,
     cashable_uuid: '',
     interest_percent: 4,
+    n_term_unit: 'bulan',
     note: '',
 
     payment_method: null,
@@ -571,6 +603,7 @@ export const EMPTY_FORM_DATA: Partial<{
         {
             product: null,
             product_id: null,
+            rowKey: 'initial',
         },
     ],
 }

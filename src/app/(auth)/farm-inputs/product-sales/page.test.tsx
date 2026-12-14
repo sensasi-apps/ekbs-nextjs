@@ -1,13 +1,27 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react'
 import { Formik } from 'formik'
 import { SWRConfig } from 'swr'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import '@/test-utils/mock-setup'
 import ProductSaleForm, {
     EMPTY_FORM_DATA,
 } from '@/components/pages/farm-input-product-sales/Form'
 import CreditorCard from '@/components/pages/user-loans/creditor-card'
+import axios from '@/lib/axios'
+import Warehouse from '@/modules/farm-inputs/enums/warehouse'
+import handle422 from '@/utils/handle-422'
 import Page from './page'
+
+afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+})
 
 test('Page renders without crashing', () => {
     render(<Page />)
@@ -54,36 +68,250 @@ test('keeps the selected rate when the term changes immediately afterward', asyn
     const submit = vi.fn()
     render(
         <Formik<typeof EMPTY_FORM_DATA>
+            component={ProductSaleForm}
             initialValues={{
                 ...EMPTY_FORM_DATA,
                 n_term: 1,
-                n_term_unit: 'bulan',
                 payment_method: 'installment',
+                product_sale_details: [
+                    {
+                        product: null,
+                        product_id: 1,
+                        qty: 2,
+                        rowKey: 1,
+                        rp_per_unit: 6000,
+                    },
+                ],
             }}
-            onSubmit={submit}>
-            {props => (
-                <>
-                    <ProductSaleForm {...props} />
-                    <output>{props.values.n_term} bulan</output>
-                </>
-            )}
-        </Formik>,
+            onSubmit={submit}
+        />,
     )
 
+    expect(screen.getByRole('radio', { name: 'Angsuran' })).toHaveProperty(
+        'checked',
+        true,
+    )
+    expect(screen.getByText('bulan')).toBeTruthy()
+    expect(screen.queryByLabelText(/Satuan Waktu/)).toBeNull()
+    expect(screen.getByText('Rp 12.480')).toBeTruthy()
     const rate = screen.getByLabelText<HTMLInputElement>(/Jasa/)
     expect(rate.value).toBe('4')
     fireEvent.change(rate, { target: { value: '2' } })
     fireEvent.change(screen.getByLabelText(/Jangka Waktu/), {
         target: { value: '3' },
     })
-    await screen.findByText('3 bulan')
+    await screen.findByText('Rp 12.720')
     const form = rate.closest('form')
     if (!form) throw new Error('Missing sale form')
     fireEvent.submit(form)
     await waitFor(() =>
         expect(submit).toHaveBeenCalledWith(
-            expect.objectContaining({ interest_percent: 2, n_term: 3 }),
+            expect.objectContaining({
+                interest_percent: 2,
+                n_term: 3,
+                n_term_unit: 'bulan',
+            }),
             expect.anything(),
         ),
+    )
+})
+
+test('keeps item controls, buyer requirements and cash rounding', async () => {
+    render(
+        <Formik<typeof EMPTY_FORM_DATA>
+            component={ProductSaleForm}
+            initialValues={{
+                ...EMPTY_FORM_DATA,
+                product_sale_details: [
+                    {
+                        product: null,
+                        product_id: 1,
+                        qty: 2,
+                        rowKey: 1,
+                        rp_per_unit: 6100,
+                    },
+                ],
+            }}
+            onSubmit={vi.fn()}
+        />,
+    )
+    expect(screen.getByRole('radio', { name: 'Angsuran' })).toHaveProperty(
+        'disabled',
+        true,
+    )
+    expect(screen.getByRole('radio', { name: 'Wallet' })).toHaveProperty(
+        'disabled',
+        true,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah barang' }))
+    await screen.findByRole('button', { name: 'Hapus barang 2' })
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus barang 2' }))
+    await waitFor(() =>
+        expect(
+            screen.queryByRole('button', { name: 'Hapus barang 2' }),
+        ).toBeNull(),
+    )
+    fireEvent.click(screen.getByRole('radio', { name: 'Tunai' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bulatkan ke ribuan' }))
+    await screen.findByText('Rp 13.000')
+})
+
+test('shows the original weekly term on a read-only sale', () => {
+    render(
+        <Formik<typeof EMPTY_FORM_DATA>
+            component={ProductSaleForm}
+            initialStatus={{ is_paid: true, uuid: 'existing-sale' }}
+            initialValues={{
+                ...EMPTY_FORM_DATA,
+                interest_percent: 2,
+                n_term: 3,
+                n_term_unit: 'minggu',
+                payment_method: 'installment',
+            }}
+            onSubmit={vi.fn()}
+        />,
+    )
+    expect(screen.getByText('minggu')).toBeTruthy()
+    expect(screen.getByLabelText(/Jangka Waktu/)).toHaveProperty(
+        'disabled',
+        true,
+    )
+    expect(screen.getByLabelText(/Jasa/)).toHaveProperty('value', '2')
+})
+
+test.each([
+    true,
+    false,
+])('fills Harga for both selection orders (warehouse first: %s)', async warehouseFirst => {
+    const product = {
+        id: 1,
+        name: 'NITREA',
+        unit: 'kg',
+        warehouses: [
+            { default_sell_price: 12500, warehouse: Warehouse.MUAI },
+            { default_sell_price: 14000, warehouse: Warehouse.PULAU_PINANG },
+        ],
+    }
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: { data: [product] } })
+    const submit = vi.fn()
+    render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+            <Formik<typeof EMPTY_FORM_DATA>
+                component={ProductSaleForm}
+                initialValues={EMPTY_FORM_DATA}
+                onSubmit={submit}
+            />
+        </SWRConfig>,
+    )
+    const muai = screen.getByRole('button', { name: /muai/i })
+    if (warehouseFirst) fireEvent.click(muai)
+    fireEvent.change(
+        await screen.findByRole('combobox', { name: /Nama Barang/ }),
+        { target: { value: 'NITREA' } },
+    )
+    fireEvent.click(await screen.findByRole('option', { name: /NITREA/ }))
+    if (!warehouseFirst) fireEvent.click(muai)
+    const price = screen.getByLabelText<HTMLInputElement>(/Harga/)
+    expect(price.value).toBe('12.500')
+    fireEvent.change(screen.getByLabelText(/Jumlah/), {
+        target: { value: '2' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /pulau pinang/i }))
+    expect(price.value).toBe('14.000')
+    fireEvent.change(price, { target: { value: '15000' } })
+    expect(screen.getAllByText('Rp 30.000')).toHaveLength(2)
+    if (!price.form) throw new Error('Missing sale form')
+    fireEvent.submit(price.form)
+    await waitFor(() =>
+        expect(submit).toHaveBeenCalledWith(
+            expect.objectContaining({
+                product_sale_details: [
+                    expect.objectContaining({
+                        product_id: 1,
+                        qty: 2,
+                        rp_per_unit: 15000,
+                    }),
+                ],
+                warehouse: Warehouse.PULAU_PINANG,
+            }),
+            expect.anything(),
+        ),
+    )
+})
+
+test('keeps item inputs mounted when clearing a product and deleting a blank row', async () => {
+    const product = { id: 1, name: 'NITREA', unit: 'kg', warehouses: [] }
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: { data: [product] } })
+    const errors = vi.spyOn(console, 'error')
+    render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+            <Formik<typeof EMPTY_FORM_DATA>
+                component={ProductSaleForm}
+                initialValues={EMPTY_FORM_DATA}
+                onSubmit={vi.fn()}
+            />
+        </SWRConfig>,
+    )
+    const first = await screen.findByRole('combobox', { name: /Nama Barang/ })
+    fireEvent.change(first, { target: { value: 'NITREA' } })
+    fireEvent.click(await screen.findByRole('option', { name: /NITREA/ }))
+    const add = screen.getByRole('button', { name: 'Tambah barang' })
+    fireEvent.click(add)
+    fireEvent.click(add)
+    const inputs = screen.getAllByLabelText(/Nama Barang/)
+    expect(inputs[0]).toBe(first)
+    fireEvent.change(first, { target: { value: '' } })
+    expect(screen.getAllByLabelText(/Nama Barang/)[0]).toBe(first)
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus barang 2' }))
+    expect(screen.getAllByLabelText(/Nama Barang/)[1]).toBe(inputs[2])
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(
+        /unique .*key|same key/i,
+    )
+})
+
+test('returns to the sale after a 422 and allows a corrected submission', async () => {
+    const post = vi
+        .spyOn(axios, 'post')
+        .mockRejectedValueOnce({
+            response: {
+                data: { errors: { note: 'Catatan tidak valid' } },
+                status: 422,
+            },
+        })
+        .mockResolvedValueOnce({})
+    render(
+        <Formik<typeof EMPTY_FORM_DATA>
+            component={ProductSaleForm}
+            initialValues={EMPTY_FORM_DATA}
+            onSubmit={(values, { setErrors }) =>
+                axios
+                    .post('farm-inputs/product-sales', values)
+                    .catch(error => handle422(error, setErrors))
+            }
+        />,
+    )
+    const note = screen.getByLabelText<HTMLTextAreaElement>(/Catatan/)
+    if (!note.form) throw new Error('Missing sale form')
+    note.form.noValidate = true
+    const save = screen.getByText('Simpan')
+    fireEvent.change(note, { target: { value: 'salah' } })
+    await waitFor(() => expect(save).toHaveProperty('disabled', false))
+    fireEvent.click(save)
+    fireEvent.click(await screen.findByText('Yakin'))
+    await screen.findByText('note: Catatan tidak valid')
+    await waitFor(() =>
+        expect(screen.queryByText('Konfirmasi Perubahan')).toBeNull(),
+    )
+    expect(note.value).toBe('salah')
+    fireEvent.change(note, { target: { value: 'benar' } })
+    await waitFor(() =>
+        expect(screen.queryByText('note: Catatan tidak valid')).toBeNull(),
+    )
+    fireEvent.click(save)
+    fireEvent.click(await screen.findByText('Yakin'))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect(post).toHaveBeenLastCalledWith(
+        'farm-inputs/product-sales',
+        expect.objectContaining({ note: 'benar' }),
     )
 })
