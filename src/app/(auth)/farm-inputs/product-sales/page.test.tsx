@@ -16,7 +16,24 @@ import CreditorCard from '@/components/pages/user-loans/creditor-card'
 import axios from '@/lib/axios'
 import Warehouse from '@/modules/farm-inputs/enums/warehouse'
 import handle422 from '@/utils/handle-422'
+
 import Page from './page'
+
+const { fieldCommitted } = vi.hoisted(() => ({ fieldCommitted: vi.fn() }))
+vi.mock('@/components/numeric-format', async importOriginal => {
+    const { default: NumericFormat } =
+        await importOriginal<typeof import('@/components/numeric-format')>()
+    const { Profiler } = await import('react')
+    return {
+        default: (props: React.ComponentProps<typeof NumericFormat>) => (
+            <Profiler
+                id={props.label === 'Harga' ? `price-${props.value}` : 'other'}
+                onRender={fieldCommitted}>
+                <NumericFormat {...props} />
+            </Profiler>
+        ),
+    }
+})
 
 afterEach(() => {
     cleanup()
@@ -314,4 +331,86 @@ test('returns to the sale after a 422 and allows a corrected submission', async 
         'farm-inputs/product-sales',
         expect.objectContaining({ note: 'benar' }),
     )
+})
+
+test('editing quantity updates totals without rendering other rows', async () => {
+    render(
+        <Formik<typeof EMPTY_FORM_DATA>
+            component={ProductSaleForm}
+            initialValues={{
+                ...EMPTY_FORM_DATA,
+                product_sale_details: [
+                    {
+                        product: null,
+                        product_id: 1,
+                        qty: 1,
+                        rowKey: 1,
+                        rp_per_unit: 5000,
+                    },
+                    {
+                        product: null,
+                        product_id: 2,
+                        qty: 1,
+                        rowKey: 2,
+                        rp_per_unit: 7000,
+                    },
+                ],
+            }}
+            onSubmit={vi.fn()}
+        />,
+    )
+    const quantity = screen.getAllByLabelText(/Jumlah/)[0]
+    expect(fieldCommitted).toHaveBeenCalledWith(
+        'price-7000',
+        ...Array(5).fill(expect.anything()),
+    )
+    fieldCommitted.mockClear()
+    fireEvent.change(quantity, { target: { value: '3' } })
+    await screen.findByText('Rp 22.000')
+    expect(screen.getByText('Rp 15.000')).toBeTruthy()
+    expect(fieldCommitted.mock.calls.map(([id]) => id)).not.toContain(
+        'price-7000',
+    )
+})
+
+test('clears Wallet only when the total exceeds the balance', async () => {
+    const uuid = '00000000-0000-4000-8000-000000000003'
+    render(
+        <SWRConfig
+            value={{
+                fallback: {
+                    [`/wallets/user/${uuid}`]: { balance: 100000 },
+                },
+                provider: () => new Map(),
+            }}>
+            <Formik<typeof EMPTY_FORM_DATA>
+                component={ProductSaleForm}
+                initialStatus={{ buyer_user: { id: 3, name: 'Budi', uuid } }}
+                initialValues={{
+                    ...EMPTY_FORM_DATA,
+                    product_sale_details: [
+                        {
+                            product: null,
+                            product_id: 1,
+                            qty: 1,
+                            rowKey: 1,
+                            rp_per_unit: 99999,
+                        },
+                    ],
+                }}
+                onSubmit={vi.fn()}
+            />
+        </SWRConfig>,
+    )
+    const wallet = screen.getByRole('radio', { name: 'Wallet' })
+    expect(wallet).toHaveProperty('disabled', false)
+    fireEvent.click(wallet)
+    expect(wallet).toHaveProperty('checked', true)
+    const price = screen.getByLabelText(/Harga/)
+    fireEvent.change(price, { target: { value: '100000' } })
+    expect(wallet).toHaveProperty('checked', true)
+    expect(wallet).toHaveProperty('disabled', false)
+    fireEvent.change(price, { target: { value: '100001' } })
+    expect(wallet).toHaveProperty('checked', false)
+    expect(wallet).toHaveProperty('disabled', true)
 })
