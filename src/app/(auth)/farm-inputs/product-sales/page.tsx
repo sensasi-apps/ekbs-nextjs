@@ -82,6 +82,7 @@ export default function FarmInputProductSales() {
                         product: detail.product ?? null,
                         product_id: detail.product_id ?? null,
                         qty: detail.qty,
+                        rowKey: detail.id,
                         rp_per_unit: detail.rp_per_unit,
                     }),
                 ),
@@ -141,8 +142,20 @@ export default function FarmInputProductSales() {
             {isAuthHasPermission(FarmInputPermission.CREATE_PRODUCT_SALE) && (
                 <>
                     <DialogWithTitle
-                        maxWidth="sm"
+                        maxWidth="md"
                         open={isDialogOpen}
+                        sx={{
+                            '& .MuiDialog-paper': {
+                                m: { sm: 4, xs: 1 },
+                                maxWidth: 760,
+                                width: {
+                                    sm: 'calc(100% - 64px)',
+                                    xs: 'calc(100% - 16px)',
+                                },
+                            },
+                            '& .MuiDialogContent-root, & .MuiDialogTitle-root':
+                                { px: { sm: 3, xs: 2 } },
+                        }}
                         title={
                             (isNew ? 'Tambah ' : '') +
                             'Data Penjualan' +
@@ -211,7 +224,9 @@ function shapeValuesBeforeSubmit(values: typeof EMPTY_FORM_DATA) {
         buyer_user_uuid: buyer_user_uuid ?? undefined,
         note,
         payment_method,
-        product_sale_details,
+        product_sale_details: product_sale_details?.map(
+            ({ rowKey: _rowKey, ...detail }) => detail,
+        ),
         warehouse,
     }
 
