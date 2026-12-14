@@ -21,7 +21,7 @@ import type { UUID } from 'crypto'
 import dayjs from 'dayjs'
 // vendors
 import { FastField, type FormikProps } from 'formik'
-import { memo, useMemo, useState } from 'react'
+import { memo, useId, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import DatePicker from '@/components/date-picker'
 import FormikForm from '@/components/formik-form'
@@ -480,6 +480,10 @@ const PaymentMethods = memo(function PaymentMethods({
     userAutocompleteValue: MinimalUser | null
     wallet: Wallet | undefined
 }) {
+    const walletBalanceId = useId()
+    const showWalletBalance = Boolean(
+        userAutocompleteValue?.uuid && !is_paid && (isWalletLoading || wallet),
+    )
     return (
         <FormControl
             disabled={isDisabled}
@@ -538,9 +542,40 @@ const PaymentMethods = memo(function PaymentMethods({
                                 isDisabled
                             }
                             size="small"
+                            slotProps={{
+                                input: {
+                                    'aria-describedby': showWalletBalance
+                                        ? walletBalanceId
+                                        : undefined,
+                                    'aria-label': 'Wallet',
+                                },
+                            }}
                         />
                     }
-                    label="Wallet"
+                    label={
+                        <Box component="span" display="block" py={0.5}>
+                            Wallet
+                            {showWalletBalance && (
+                                <Typography
+                                    color={
+                                        isWalletLoading || isBalanceEnough
+                                            ? 'text.secondary'
+                                            : 'error.main'
+                                    }
+                                    component="span"
+                                    display="block"
+                                    id={walletBalanceId}
+                                    variant="caption">
+                                    {isWalletLoading
+                                        ? 'Memuat saldo wallet…'
+                                        : 'Saldo wallet ' +
+                                          numberToCurrency(
+                                              wallet?.balance ?? 0,
+                                          )}
+                                </Typography>
+                            )}
+                        </Box>
+                    }
                     value="wallet"
                 />
                 <FormControlLabel
@@ -556,23 +591,6 @@ const PaymentMethods = memo(function PaymentMethods({
                     value="installment"
                 />
             </RadioGroup>
-            {userAutocompleteValue?.uuid &&
-                !is_paid &&
-                (isWalletLoading || wallet) && (
-                    <Typography
-                        color={
-                            isWalletLoading || isBalanceEnough
-                                ? 'text.secondary'
-                                : 'error.main'
-                        }
-                        mt={1}
-                        variant="body2">
-                        {isWalletLoading
-                            ? 'Memuat saldo wallet…'
-                            : 'Saldo wallet ' +
-                              numberToCurrency(wallet?.balance ?? 0)}
-                    </Typography>
-                )}
             {paymentError && <FormHelperText>{paymentError}</FormHelperText>}
         </FormControl>
     )
