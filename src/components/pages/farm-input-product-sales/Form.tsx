@@ -351,12 +351,7 @@ const ProductSaleForm = memo(function ProductSaleForm({
                             label="Jasa"
                             name="interest_percent"
                             onValueChange={({ floatValue }) =>
-                                debounce(() =>
-                                    setFieldValue(
-                                        'interest_percent',
-                                        floatValue,
-                                    ),
-                                )
+                                setFieldValue('interest_percent', floatValue)
                             }
                             value={interest_percent}
                             {...errorsToHelperTextObj(errors.interest_percent)}
@@ -373,9 +368,7 @@ const ProductSaleForm = memo(function ProductSaleForm({
                             min={1}
                             name="n_term"
                             onValueChange={({ floatValue }) =>
-                                debounce(() =>
-                                    setFieldValue('n_term', floatValue),
-                                )
+                                setFieldValue('n_term', floatValue)
                             }
                             value={n_term}
                             {...errorsToHelperTextObj(errors.n_term)}
@@ -570,6 +563,7 @@ export const EMPTY_FORM_DATA: Partial<{
 }> = {
     buyer_user_uuid: null,
     cashable_uuid: '',
+    interest_percent: 4,
     note: '',
 
     payment_method: null,
