@@ -14,6 +14,12 @@ import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableContainer from '@mui/material/TableContainer'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
@@ -115,6 +121,11 @@ const ProductSaleForm = memo(function ProductSaleForm({
     }
 
     const saleDate: string | null | undefined = at
+    const installmentAmount =
+        n_term && n_term > 0
+            ? Math.ceil(totalRp / n_term) +
+              Math.ceil(totalRp * ((interest_percent ?? 0) / 100))
+            : 0
 
     return (
         <FormikForm
@@ -220,6 +231,18 @@ const ProductSaleForm = memo(function ProductSaleForm({
                     userAutocompleteValue={userAutocompleteValue}
                 />
             )}
+
+            {isNew &&
+                payment_method === 'installment' &&
+                n_term_unit === 'bulan' && (
+                    <InstallmentPreview
+                        amount={installmentAmount}
+                        at={saleDate}
+                        rate={interest_percent}
+                        term={n_term}
+                        totalRp={totalRp}
+                    />
+                )}
             {payment_method === 'cash' && (
                 <Box
                     sx={{
@@ -312,13 +335,11 @@ const ProductSaleForm = memo(function ProductSaleForm({
                         fontWeight={700}
                         variant="h6">
                         {numberToCurrency(
-                            totalRp +
-                                (payment_method === 'cash'
-                                    ? (adjustment_rp ?? 0)
-                                    : Math.ceil(
-                                          totalRp *
-                                              ((interest_percent ?? 0) / 100),
-                                      ) * (n_term ?? 0)),
+                            payment_method === 'cash'
+                                ? totalRp + (adjustment_rp ?? 0)
+                                : n_term && n_term > 0
+                                  ? installmentAmount * n_term
+                                  : totalRp,
                         )}
                     </Typography>
                 </Box>
@@ -694,6 +715,72 @@ const InstallmentFields = memo(function InstallmentFields({
                 <FormHelperText error>{errors.n_term_unit}</FormHelperText>
             )}
         </>
+    )
+})
+
+const InstallmentPreview = memo(function InstallmentPreview({
+    at,
+    term,
+    rate,
+    totalRp,
+    amount,
+}: {
+    at?: string | null
+    term?: number | null
+    rate?: number | null
+    totalRp: number
+    amount: number
+}) {
+    if (
+        !at ||
+        !term ||
+        !Number.isInteger(term) ||
+        term < 1 ||
+        term > 99 ||
+        rate == null ||
+        !Number.isFinite(rate) ||
+        rate < 0 ||
+        totalRp <= 0
+    )
+        return null
+
+    const saleDate = dayjs(at)
+    if (!saleDate.isValid()) return null
+
+    const firstDue = saleDate.date(3).add(saleDate.date() > 3 ? 1 : 0, 'month')
+    return (
+        <Box mt={2}>
+            <Typography component="h3" fontWeight={600} variant="subtitle1">
+                Simulasi angsuran
+            </Typography>
+            <TableContainer>
+                <Table aria-label="Simulasi angsuran" size="small">
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>Ke</TableCell>
+                            <TableCell>Jatuh tempo</TableCell>
+                            <TableCell align="right">Angsuran</TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {Array.from({ length: term }, (_, index) => {
+                            const due = firstDue.add(index, 'month')
+                            return (
+                                <TableRow key={due.format('YYYY-MM-DD')}>
+                                    <TableCell>{index + 1}</TableCell>
+                                    <TableCell>
+                                        {due.format('DD/MM/YYYY')}
+                                    </TableCell>
+                                    <TableCell align="right">
+                                        {numberToCurrency(amount)}
+                                    </TableCell>
+                                </TableRow>
+                            )
+                        })}
+                    </TableBody>
+                </Table>
+            </TableContainer>
+        </Box>
     )
 })
 

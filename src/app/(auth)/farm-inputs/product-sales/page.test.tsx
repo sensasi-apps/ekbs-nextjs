@@ -4,6 +4,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from '@testing-library/react'
 import { Formik } from 'formik'
 import { SWRConfig } from 'swr'
@@ -413,4 +414,43 @@ test('clears Wallet only when the total exceeds the balance', async () => {
     fireEvent.change(price, { target: { value: '100001' } })
     expect(wallet).toHaveProperty('checked', false)
     expect(wallet).toHaveProperty('disabled', true)
+})
+
+test.each([
+    ['2026-12-03', '03/12/2026', '03/01/2027'],
+    ['2026-12-04', '03/01/2027', '03/02/2027'],
+] as const)('previews Laravel installment dates and rounding for a sale on %s', (at, firstDue, secondDue) => {
+    render(
+        <Formik<typeof EMPTY_FORM_DATA>
+            component={ProductSaleForm}
+            initialValues={{
+                ...EMPTY_FORM_DATA,
+                at,
+                payment_method: 'installment',
+                product_sale_details: [
+                    {
+                        product: null,
+                        product_id: 1,
+                        qty: 1,
+                        rowKey: 1,
+                        rp_per_unit: 10001,
+                    },
+                ],
+            }}
+            onSubmit={vi.fn()}
+        />,
+    )
+    expect(
+        screen.queryByRole('table', { name: 'Simulasi angsuran' }),
+    ).toBeNull()
+    fireEvent.change(screen.getByLabelText(/Jangka Waktu/), {
+        target: { value: '2' },
+    })
+    const table = within(
+        screen.getByRole('table', { name: 'Simulasi angsuran' }),
+    )
+    expect(table.getByText(firstDue)).toBeTruthy()
+    expect(table.getByText(secondDue)).toBeTruthy()
+    expect(table.getAllByText('Rp 5.402')).toHaveLength(2)
+    expect(screen.getByText('Rp 10.804')).toBeTruthy()
 })
