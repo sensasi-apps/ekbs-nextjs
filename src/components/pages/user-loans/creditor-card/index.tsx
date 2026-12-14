@@ -28,13 +28,19 @@ export default function CreditorCard({
 }) {
     const [isCollapsed, setIsCollapsed] = useState(true)
 
-    const { data: totalRpActiveInstallment = 0, isLoading } = useSWR<number>(
-        `users/${creditor.uuid}/get-total-rp-active-installments`,
-    )
+    const { data, error, isValidating } = useSWR<{
+        due_rp: number
+        unpaid_rp: number
+    }>(`v2/users/${creditor.uuid}/installment-totals`, {
+        dedupingInterval: 0,
+        keepPreviousData: false,
+    })
 
     return (
         <Card elevation={2}>
-            <CardActionArea onClick={() => setIsCollapsed(prev => !prev)}>
+            <CardActionArea
+                aria-expanded={!isCollapsed}
+                onClick={() => setIsCollapsed(prev => !prev)}>
                 <CardHeader
                     disableTypography
                     title={
@@ -60,27 +66,54 @@ export default function CreditorCard({
                     }
                 />
             </CardActionArea>
-            <Collapse in={!isCollapsed}>
+            <Box aria-live="polite" sx={{ pb: 2, px: 2 }}>
+                <Typography variant="subtitle2">
+                    Angsuran semua unit usaha
+                </Typography>
+                {error ? (
+                    <Typography color="error" variant="body2">
+                        Total angsuran gagal dimuat.
+                    </Typography>
+                ) : isValidating || !data ? (
+                    <Skeleton height={48} variant="rounded" />
+                ) : (
+                    <Box
+                        component="dl"
+                        sx={{
+                            display: 'grid',
+                            gap: 0.5,
+                            gridTemplateColumns: '1fr auto',
+                            m: 0,
+                            mt: 0.5,
+                        }}>
+                        <Typography component="dt" variant="body2">
+                            Jatuh tempo hingga hari ini
+                        </Typography>
+                        <Typography
+                            align="right"
+                            component="dd"
+                            fontWeight={600}
+                            variant="body2">
+                            {numberToCurrency(data.due_rp)}
+                        </Typography>
+                        <Typography component="dt" variant="body2">
+                            Total belum dibayar
+                        </Typography>
+                        <Typography
+                            align="right"
+                            component="dd"
+                            fontWeight={600}
+                            variant="body2">
+                            {numberToCurrency(data.unpaid_rp)}
+                        </Typography>
+                    </Box>
+                )}
+            </Box>
+            <Collapse in={!isCollapsed} unmountOnExit>
                 <CardContent
                     sx={{
                         pt: 0,
                     }}>
-                    <Typography color="GrayText" mt={1}>
-                        Kontak:
-                    </Typography>
-
-                    <Typography color="GrayText" mt={1}>
-                        Total Angsuran Aktif Saat Ini:
-                    </Typography>
-
-                    <Typography>
-                        {!isLoading ? (
-                            numberToCurrency(totalRpActiveInstallment)
-                        ) : (
-                            <Skeleton variant="rounded" />
-                        )}
-                    </Typography>
-
                     <Typography color="GrayText" mt={1}>
                         Performa:
                     </Typography>
