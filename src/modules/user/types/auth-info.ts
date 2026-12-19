@@ -1,6 +1,8 @@
+import type Warehouse from '@/modules/farm-inputs/enums/warehouse'
 import type UserORM from '@/modules/user/types/orms/user'
 
 export default interface AuthInfo {
+    farm_input_sales_warehouses?: Warehouse[]
     id: UserORM['id']
     uuid: UserORM['uuid']
     name: UserORM['name']

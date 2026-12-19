@@ -206,9 +206,13 @@ export default function FarmInputHeGasSaleForm({
             ) : (
                 <Autocomplete
                     disabled={isDisabled}
-                    getOptionLabel={({ name, code }) =>
-                        `${code ? `${code} - ` : ''}${name}`
+                    getOptionDisabled={option =>
+                        Boolean(option.opnames?.[Warehouse.MUAI])
                     }
+                    getOptionLabel={({ name, code, opnames }) => {
+                        const draft = opnames?.[Warehouse.MUAI]
+                        return `${code ? `${code} - ` : ''}${name}${draft ? ` · Sedang diopname #${draft}` : ''}`
+                    }}
                     isOptionEqualToValue={(option, value) =>
                         option.id === value.id
                     }

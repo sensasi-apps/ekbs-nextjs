@@ -1,23 +1,29 @@
 import {
+    act,
     cleanup,
     fireEvent,
     render,
+    renderHook,
     screen,
     waitFor,
     within,
 } from '@testing-library/react'
 import { Formik } from 'formik'
-import { SWRConfig } from 'swr'
-import { afterEach, expect, test, vi } from 'vitest'
+import { SWRConfig, useSWRConfig } from 'swr'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '@/test-utils/mock-setup'
+
+import * as table from '@/components/data-table'
 import ProductSaleForm, {
     EMPTY_FORM_DATA,
 } from '@/components/pages/farm-input-product-sales/Form'
 import CreditorCard from '@/components/pages/user-loans/creditor-card'
+import { LS_KEY } from '@/hooks/use-auth-info'
 import axios from '@/lib/axios'
+import DatatableEndpointEnum from '@/modules/farm-inputs/enums/datatable-endpoint'
 import Warehouse from '@/modules/farm-inputs/enums/warehouse'
+import useSalesWarehouses from '@/modules/farm-inputs/use-sales-warehouses'
 import handle422 from '@/utils/handle-422'
-
 import Page from './page'
 
 const { fieldCommitted } = vi.hoisted(() => ({ fieldCommitted: vi.fn() }))
@@ -36,9 +42,102 @@ vi.mock('@/components/numeric-format', async importOriginal => {
     }
 })
 
+beforeEach(() => {
+    localStorage.setItem(
+        LS_KEY,
+        JSON.stringify({
+            farm_input_sales_warehouses: Object.values(Warehouse),
+        }),
+    )
+})
+
 afterEach(() => {
+    localStorage.removeItem(LS_KEY)
     cleanup()
     vi.restoreAllMocks()
+})
+
+test('keeps assigned warehouses stable across unrelated renders', () => {
+    localStorage.setItem(
+        LS_KEY,
+        JSON.stringify({ farm_input_sales_warehouses: [Warehouse.HAMBAU] }),
+    )
+    const { result, rerender } = renderHook(useSalesWarehouses)
+    const locations = result.current
+    expect(locations).toEqual([Warehouse.HAMBAU])
+    rerender()
+    expect(result.current).toBe(locations)
+})
+
+test('does not grant warehouse access when the session lacks assignments', () => {
+    localStorage.setItem(LS_KEY, '{}')
+    expect(renderHook(useSalesWarehouses).result.current).toEqual([])
+})
+
+test('read-only staff can inspect a sale without submitting it', async () => {
+    localStorage.setItem(
+        LS_KEY,
+        JSON.stringify({
+            farm_input_sales_warehouses: [],
+            permission_names: ['read product sales'],
+        }),
+    )
+    const post = vi.spyOn(axios, 'post')
+    const get = vi.spyOn(axios, 'get')
+    vi.spyOn(table, 'default').mockImplementation(
+        ({ onRowClick, getRowDataCallback }) => {
+            getRowDataCallback?.(() => ({
+                at: '2026-01-05',
+                product_movement: { warehouse: Warehouse.HAMBAU },
+                product_movement_details: [
+                    {
+                        id: 10,
+                        product_id: 5,
+                        product_state: { name: 'Pupuk Lama', unit: 'karung' },
+                        qty: -2,
+                        rp_per_unit: 13000,
+                    },
+                ],
+                short_uuid: 'SALE1',
+                uuid: 'sale-1',
+            }))
+            return (
+                <table>
+                    <tbody>
+                        <tr
+                            onDoubleClick={event =>
+                                onRowClick?.(
+                                    [],
+                                    { dataIndex: 0, rowIndex: 0 },
+                                    event,
+                                )
+                            }>
+                            <td>Sale</td>
+                        </tr>
+                    </tbody>
+                </table>
+            )
+        },
+    )
+    render(<Page />)
+    fireEvent.doubleClick(screen.getByText('Sale'), { detail: 2 })
+    const uuid = await screen.findByDisplayValue<HTMLInputElement>('sale-1')
+    expect(uuid.disabled).toBe(true)
+    expect(screen.getByDisplayValue('Pupuk Lama')).toHaveProperty(
+        'disabled',
+        true,
+    )
+    expect(screen.getByText('karung')).toBeTruthy()
+    expect(get.mock.calls.map(([url]) => url)).not.toContain(
+        DatatableEndpointEnum.PRODUCTS,
+    )
+    expect(screen.getByText(/Data Penjualan Gudang hambau/i)).toBeTruthy()
+    const form = uuid.form
+    if (!form) throw new Error('Missing sale form')
+    await act(async () => {
+        fireEvent.submit(form)
+    })
+    expect(post).not.toHaveBeenCalled()
 })
 
 test('Page renders without crashing', () => {
@@ -197,6 +296,81 @@ test('shows the original weekly term on a read-only sale', () => {
     expect(screen.getByLabelText(/Jasa/)).toHaveProperty('value', '2')
 })
 
+test('blocks a selected product under opname after switching warehouses', async () => {
+    const submit = vi.fn()
+    const product = {
+        id: 1,
+        name: 'NITREA',
+        opnames: { [Warehouse.HAMBAU]: 'ABC1234' },
+        unit: 'kg',
+        warehouses: [
+            { default_sell_price: 13500, warehouse: Warehouse.HAMBAU },
+        ],
+    }
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: { data: [product] } })
+    let refresh: () => Promise<unknown>
+    function RefreshProducts() {
+        const { mutate } = useSWRConfig()
+        refresh = () =>
+            mutate(
+                DatatableEndpointEnum.PRODUCTS,
+                [
+                    {
+                        ...product,
+                        opnames: null,
+                        warehouses: [
+                            {
+                                default_sell_price: 15000,
+                                warehouse: Warehouse.HAMBAU,
+                            },
+                        ],
+                    },
+                ],
+                false,
+            )
+        return null
+    }
+    render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+            <RefreshProducts />
+            <Formik<typeof EMPTY_FORM_DATA>
+                component={ProductSaleForm}
+                initialValues={EMPTY_FORM_DATA}
+                onSubmit={submit}
+            />
+        </SWRConfig>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /muai/i }))
+    fireEvent.change(
+        await screen.findByRole('combobox', { name: /Nama Barang/ }),
+        {
+            target: { value: 'NITREA' },
+        },
+    )
+    fireEvent.click(await screen.findByRole('option', { name: /NITREA/ }))
+    fireEvent.click(screen.getByRole('button', { name: /hambau/i }))
+    expect(screen.getByRole('alert').textContent).toContain(
+        'NITREA sedang diopname #ABC1234',
+    )
+    const price = screen.getByLabelText<HTMLInputElement>(/Harga/)
+    if (!price.form) throw new Error('Missing sale form')
+    expect(fireEvent.submit(price.form)).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: /muai/i }))
+    expect(screen.queryByText(/NITREA sedang diopname/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /hambau/i }))
+    expect(screen.getByRole('alert')).toBeTruthy()
+    fireEvent.change(price, { target: { value: '14000' } })
+    await act(async () => {
+        await refresh()
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(price.value).toBe('14.000')
+    fireEvent.click(screen.getByRole('button', { name: /muai/i }))
+    fireEvent.click(screen.getByRole('button', { name: /hambau/i }))
+    expect(price.value).toBe('15.000')
+    expect(submit).not.toHaveBeenCalled()
+})
+
 test.each([
     true,
     false,
@@ -208,6 +382,7 @@ test.each([
         warehouses: [
             { default_sell_price: 12500, warehouse: Warehouse.MUAI },
             { default_sell_price: 14000, warehouse: Warehouse.PULAU_PINANG },
+            { default_sell_price: 13500, warehouse: Warehouse.HAMBAU },
         ],
     }
     vi.spyOn(axios, 'get').mockResolvedValue({ data: { data: [product] } })
@@ -234,6 +409,8 @@ test.each([
     fireEvent.change(screen.getByLabelText(/Jumlah/), {
         target: { value: '2' },
     })
+    fireEvent.click(screen.getByRole('button', { name: /hambau/i }))
+    expect(price.value).toBe('13.500')
     fireEvent.click(screen.getByRole('button', { name: /pulau pinang/i }))
     expect(price.value).toBe('14.000')
     fireEvent.change(price, { target: { value: '15000' } })
