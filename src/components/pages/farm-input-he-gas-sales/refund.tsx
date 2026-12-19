@@ -153,6 +153,11 @@ export default function RefundHeGasSale({
                             slotProps={{ htmlInput: { maxLength: 1000 } }}
                             value={reason}
                         />
+                        {errors.product_id && (
+                            <Alert severity="error">
+                                {errors.product_id[0]}
+                            </Alert>
+                        )}
                         {errors.error && (
                             <Alert severity="error">{errors.error[0]}</Alert>
                         )}

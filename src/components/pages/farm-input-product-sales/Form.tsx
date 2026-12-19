@@ -3,6 +3,7 @@
 // icons
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh'
 // materials
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Fade from '@mui/material/Fade'
 import FormControl from '@mui/material/FormControl'
@@ -41,11 +42,14 @@ import UserAutocomplete from '@/components/user-autocomplete'
 import Role from '@/enums/role'
 // hooks
 import useIsAuthHasRole from '@/hooks/use-is-auth-has-role'
-import Warehouse from '@/modules/farm-inputs/enums/warehouse'
+import axios from '@/lib/axios'
+import DatatableEndpointEnum from '@/modules/farm-inputs/enums/datatable-endpoint'
+import type Warehouse from '@/modules/farm-inputs/enums/warehouse'
 import type ProductType from '@/modules/farm-inputs/types/orms/product'
 // enums
 import type ProductMovement from '@/modules/farm-inputs/types/orms/product-movement'
 import type ProductSaleORM from '@/modules/farm-inputs/types/orms/product-sale'
+import useSalesWarehouses from '@/modules/farm-inputs/use-sales-warehouses'
 // modules
 import type MinimalUser from '@/modules/user/types/minimal-user'
 import type CashType from '@/types/orms/cash'
@@ -59,6 +63,8 @@ import CreditorCard from '../user-loans/creditor-card'
 import ProductSaleDetailArrayField, {
     defaultSalePrice,
 } from './Form/ProductSaleDetailArrayField'
+
+const emptyProducts: ProductType[] = []
 
 const ProductSaleForm = memo(function ProductSaleForm({
     dirty,
@@ -106,15 +112,32 @@ const ProductSaleForm = memo(function ProductSaleForm({
     const isNew = !uuid
     const isDisabled = isSubmitting || !isNew
     const isBalanceEnough = (wallet?.balance ?? 0) >= totalRp
-    const isNeedToDetermineWarehouse =
-        isAuthHasRole(Role.FARM_INPUT_SALES_MUAI_WAREHOUSE) ===
-        isAuthHasRole(Role.FARM_INPUT_SALES_PULAU_PINANG_WAREHOUSE)
+    const locations = useSalesWarehouses()
+    const warehouseAuto = locations.length === 1 ? locations[0] : undefined
 
-    const warehouseAuto = isNeedToDetermineWarehouse
-        ? undefined
-        : isAuthHasRole(Role.FARM_INPUT_SALES_MUAI_WAREHOUSE)
-          ? Warehouse.MUAI
-          : Warehouse.PULAU_PINANG
+    const selectedWarehouse = warehouse ?? warehouseAuto
+    const { data: products = emptyProducts, isLoading } = useSWR<ProductType[]>(
+        isNew ? DatatableEndpointEnum.PRODUCTS : null,
+        url => axios.get(url).then(res => res.data.data),
+        {
+            revalidateOnMount: true,
+        },
+    )
+
+    const productsById = useMemo(
+        () => new Map(products.map(product => [product.id, product])),
+        [products],
+    )
+    const blocked =
+        isNew && selectedWarehouse
+            ? product_sale_details
+                  ?.map(row =>
+                      row.product_id == null
+                          ? undefined
+                          : productsById.get(row.product_id),
+                  )
+                  .find(product => product?.opnames?.[selectedWarehouse])
+            : undefined
 
     if (!isBalanceEnough && payment_method === 'wallet' && isNew) {
         setFieldValue('payment_method', null)
@@ -133,10 +156,16 @@ const ProductSaleForm = memo(function ProductSaleForm({
             dirty={dirty}
             id="product-sale-form"
             isNew={false}
+            onSubmitCapture={event => {
+                if (blocked) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                }
+            }}
             processing={isSubmitting}
             slotProps={{
                 submitButton: {
-                    disabled: isDisabled,
+                    disabled: isDisabled || Boolean(blocked),
                 },
             }}
             submitting={isSubmitting}>
@@ -165,8 +194,9 @@ const ProductSaleForm = memo(function ProductSaleForm({
             <SaleDetails
                 errors={errors}
                 isDisabled={isDisabled}
-                isNeedToDetermineWarehouse={isNeedToDetermineWarehouse}
+                locations={locations}
                 payment_method={payment_method}
+                productsById={productsById}
                 saleDate={saleDate}
                 setFieldValue={setFieldValue}
                 setUserAutocompleteValue={setUserAutocompleteValue}
@@ -188,11 +218,22 @@ const ProductSaleForm = memo(function ProductSaleForm({
             />
 
             <Box sx={{ borderColor: 'divider', borderTop: 1, mt: 2, pt: 1.5 }}>
+                {blocked && selectedWarehouse && (
+                    <Alert severity="error">
+                        {blocked.name} sedang diopname #
+                        {blocked.opnames?.[selectedWarehouse]}. Hapus barang ini
+                        atau pilih gudang lain.
+                    </Alert>
+                )}
                 <ProductSaleDetailArrayField
                     data={product_sale_details}
                     disabled={isDisabled}
                     errors={errors}
-                    warehouse={warehouse ?? warehouseAuto}
+                    isLoading={isLoading}
+                    products={products}
+                    productsById={productsById}
+                    readOnly={!isNew}
+                    warehouse={selectedWarehouse}
                 />
 
                 <Box
@@ -361,7 +402,8 @@ const SaleDetails = memo(function SaleDetails({
     setUserAutocompleteValue,
     errors,
     isDisabled,
-    isNeedToDetermineWarehouse,
+    locations,
+    productsById,
     payment_method,
     setFieldValue,
     setValues,
@@ -372,7 +414,8 @@ const SaleDetails = memo(function SaleDetails({
     saleDate: string | null | undefined
     errors: SaleFormik['errors']
     isDisabled: boolean
-    isNeedToDetermineWarehouse: boolean
+    locations: Warehouse[]
+    productsById: ReadonlyMap<number, ProductType>
     payment_method: SaleValues['payment_method']
     setFieldValue: SaleFormik['setFieldValue']
     setValues: SaleFormik['setValues']
@@ -381,7 +424,7 @@ const SaleDetails = memo(function SaleDetails({
 }) {
     return (
         <>
-            <Fade in={isNeedToDetermineWarehouse} unmountOnExit>
+            <Fade in={locations.length > 1} unmountOnExit>
                 <FormControl
                     disabled={isDisabled}
                     size="small"
@@ -406,11 +449,13 @@ const SaleDetails = memo(function SaleDetails({
                                 ...values,
                                 product_sale_details:
                                     values.product_sale_details?.map(row =>
-                                        row.product
+                                        row.product_id != null
                                             ? {
                                                   ...row,
                                                   rp_per_unit: defaultSalePrice(
-                                                      row.product,
+                                                      productsById.get(
+                                                          row.product_id,
+                                                      ) ?? null,
                                                       value,
                                                   ),
                                               }
@@ -421,7 +466,7 @@ const SaleDetails = memo(function SaleDetails({
                         }
                         size="small"
                         value={warehouse}>
-                        {Object.values(Warehouse).map(warehouse => (
+                        {locations.map(warehouse => (
                             <ToggleButton key={warehouse} value={warehouse}>
                                 {warehouse}
                             </ToggleButton>
@@ -795,7 +840,7 @@ export const EMPTY_FORM_DATA: Partial<{
     product_sale_details: {
         rowKey: string | number
         product_id: null | number
-        product: null | ProductType
+        product: null | Pick<ProductType, 'name' | 'unit'>
         qty?: number
         rp_per_unit?: number
     }[]

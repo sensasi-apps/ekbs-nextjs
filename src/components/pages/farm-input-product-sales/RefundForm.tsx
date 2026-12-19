@@ -36,6 +36,7 @@ export default function RefundForm({
             .post(`farm-inputs/product-sales/${data.uuid}/refund`)
             .catch(error => handle422(error, setErrors))
             .finally(() => {
+                setIsRefunding(false)
                 mutate()
             })
     }
@@ -60,8 +61,10 @@ export default function RefundForm({
                 Refund
             </Button>
 
-            {errors?.error && (
-                <FormHelperText error>{errors.error}</FormHelperText>
+            {(errors.product_id || errors.error) && (
+                <FormHelperText error>
+                    {errors.product_id ?? errors.error}
+                </FormHelperText>
             )}
         </>
     )

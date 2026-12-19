@@ -3,6 +3,7 @@ import type { Ymd } from '@/types/date-string'
 
 export default interface ProductORM {
     id: number
+    opnames?: Partial<Record<Warehouse, string>> | null
     code?: string
     name: string
     unit: string

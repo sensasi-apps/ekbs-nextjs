@@ -53,12 +53,7 @@ export const farmInputsNavItemGroup: NavItemGroup = {
             label: 'Pembelian',
         },
         {
-            forRole: [
-                // TODO: change to permission based
-                Role.FARM_INPUT_SALES_MUAI_WAREHOUSE,
-                Role.FARM_INPUT_SALES_PULAU_PINANG_WAREHOUSE,
-                Role.FARM_INPUT_MANAGER,
-            ],
+            forPermission: FarmInput.READ_PRODUCT_SALE,
             href: '/farm-inputs/product-sales',
             icon: Receipt,
             label: 'Penjualan',
