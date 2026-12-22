@@ -18,14 +18,11 @@ import {
     type FieldArrayRenderProps,
     type FormikHelpers,
 } from 'formik'
-import { memo, useMemo } from 'react'
-import useSWR from 'swr'
+import { memo } from 'react'
 import RpInputAdornment from '@/components/input-adornments/rp'
 // components
 import NumericFormat from '@/components/numeric-format'
 import TextField from '@/components/text-field'
-import axios from '@/lib/axios'
-import DatatableEndpointEnum from '@/modules/farm-inputs/enums/datatable-endpoint'
 import type Warehouse from '@/modules/farm-inputs/enums/warehouse'
 import type Product from '@/modules/farm-inputs/types/orms/product'
 // utils
@@ -42,36 +39,35 @@ export function defaultSalePrice(
         ?.default_sell_price
 }
 
-const emptyProducts: Product[] = []
-
 const ProductSaleDetailArrayField = memo(function ProductSaleDetailArrayField({
     warehouse,
     data: product_sale_details,
+    products,
+    productsById,
+    isLoading,
     disabled,
+    readOnly,
     errors,
 }: {
     warehouse?: Warehouse
+    products: Product[]
+    productsById: ReadonlyMap<number, Product>
+    isLoading: boolean
     data: typeof EMPTY_FORM_DATA.product_sale_details
     disabled?: boolean
+    readOnly: boolean
     errors: Record<string, string>
 }) {
-    const { data: products = emptyProducts, isLoading } = useSWR<Product[]>(
-        DatatableEndpointEnum.PRODUCTS,
-        url => axios.get(url).then(res => res.data.data),
-        {
-            revalidateOnMount: true,
-        },
-    )
-
-    const productsById = useMemo(
-        () => new Map(products.map(product => [product.id, product])),
-        [products],
-    )
     return (
         <FieldArray
             name="product_sale_details"
             render={({ replace, push, remove, form }) => (
                 <>
+                    {errors.product_id && (
+                        <Typography color="error">
+                            {errors.product_id}
+                        </Typography>
+                    )}
                     <Box
                         alignItems="center"
                         display="flex"
@@ -109,6 +105,7 @@ const ProductSaleDetailArrayField = memo(function ProductSaleDetailArrayField({
                                     : (productsById.get(row.product_id) ?? null)
                             }
                             products={products}
+                            readOnly={readOnly}
                             remove={remove}
                             replace={replace}
                             row={row}
@@ -127,6 +124,7 @@ const SaleItem = memo(function SaleItem({
     row,
     index,
     disabled,
+    readOnly,
     errors,
     products,
     product,
@@ -139,6 +137,7 @@ const SaleItem = memo(function SaleItem({
     row: NonNullable<typeof EMPTY_FORM_DATA.product_sale_details>[number]
     index: number
     disabled?: boolean
+    readOnly: boolean
     errors: Record<string, string>
     products: Product[]
     product: Product | null
@@ -164,14 +163,27 @@ const SaleItem = memo(function SaleItem({
                     gridColumn: { md: 'auto', xs: '1 / -1' },
                     minWidth: 0,
                 }}>
-                {isLoading ? (
+                {readOnly ? (
+                    <TextField
+                        disabled
+                        label="Nama Barang"
+                        margin="none"
+                        size="small"
+                        value={row.product?.name ?? ''}
+                    />
+                ) : isLoading ? (
                     <Skeleton height="2.5em" variant="rounded" />
                 ) : (
                     <Autocomplete
                         disabled={disabled}
-                        getOptionLabel={(option: Product) =>
-                            `#${option.id} - ${option.name}`
+                        getOptionDisabled={option =>
+                            Boolean(warehouse && option.opnames?.[warehouse])
                         }
+                        getOptionLabel={(option: Product) => {
+                            const draft =
+                                warehouse && option.opnames?.[warehouse]
+                            return `#${option.id} - ${option.name}${draft ? ` · Sedang diopname #${draft}` : ''}`
+                        }}
                         isOptionEqualToValue={(option, value) =>
                             option.id === value.id
                         }

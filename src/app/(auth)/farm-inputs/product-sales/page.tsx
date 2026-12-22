@@ -35,9 +35,9 @@ import Role from '@/enums/role'
 import useIsAuthHasPermission from '@/hooks/use-is-auth-has-permission'
 import useIsAuthHasRole from '@/hooks/use-is-auth-has-role'
 import axios from '@/lib/axios'
-import Warehouse from '@/modules/farm-inputs/enums/warehouse'
 import type ProductMovementDetailORM from '@/modules/farm-inputs/types/orms/product-movement-detail'
 import type ProductSaleORM from '@/modules/farm-inputs/types/orms/product-sale'
+import useSalesWarehouses from '@/modules/farm-inputs/use-sales-warehouses'
 // enums
 import { CashableClassname } from '@/modules/transaction/types/orms/transaction'
 import formatNumber from '@/utils/format-number'
@@ -79,7 +79,7 @@ export default function FarmInputProductSales() {
                 payment_method: productSale.payment_method,
                 product_sale_details: productSale.product_movement_details.map(
                     detail => ({
-                        product: detail.product ?? null,
+                        product: detail.product_state,
                         product_id: detail.product_id ?? null,
                         qty: detail.qty,
                         rowKey: detail.id,
@@ -105,9 +105,16 @@ export default function FarmInputProductSales() {
 
     const isNew = !initialFormikStatus?.uuid
 
-    const isNeedToDetermineWarehouse =
-        isAuthHasRole(Role.FARM_INPUT_SALES_MUAI_WAREHOUSE) ===
-        isAuthHasRole(Role.FARM_INPUT_SALES_PULAU_PINANG_WAREHOUSE)
+    const locations = useSalesWarehouses()
+    const canRead = isAuthHasPermission(FarmInputPermission.READ_PRODUCT_SALE)
+    const canCreate =
+        locations.length > 0 &&
+        isAuthHasPermission(FarmInputPermission.CREATE_PRODUCT_SALE)
+    const dialogWarehouse = isNew
+        ? locations.length === 1
+            ? locations[0]
+            : undefined
+        : initialFormikValues.warehouse
 
     return (
         <>
@@ -139,7 +146,7 @@ export default function FarmInputProductSales() {
                 title="Riwayat"
             />
 
-            {isAuthHasPermission(FarmInputPermission.CREATE_PRODUCT_SALE) && (
+            {(isNew ? canCreate : canRead) && (
                 <>
                     <DialogWithTitle
                         maxWidth="md"
@@ -159,13 +166,8 @@ export default function FarmInputProductSales() {
                         title={
                             (isNew ? 'Tambah ' : '') +
                             'Data Penjualan' +
-                            (!isNeedToDetermineWarehouse
-                                ? ' Gudang ' +
-                                  (isAuthHasRole(
-                                      Role.FARM_INPUT_SALES_MUAI_WAREHOUSE,
-                                  )
-                                      ? Warehouse.MUAI
-                                      : Warehouse.PULAU_PINANG)
+                            (dialogWarehouse
+                                ? ' Gudang ' + dialogWarehouse
                                 : '')
                         }>
                         <Formik
@@ -173,8 +175,10 @@ export default function FarmInputProductSales() {
                             initialStatus={initialFormikStatus}
                             initialValues={initialFormikValues}
                             onReset={handleClose}
-                            onSubmit={(values, { setErrors }) =>
-                                axios
+                            onSubmit={(values, { setErrors }) => {
+                                if (!isNew || !canCreate)
+                                    return Promise.resolve()
+                                return axios
                                     .post(
                                         `farm-inputs/product-sales`,
                                         shapeValuesBeforeSubmit(values),
@@ -186,17 +190,13 @@ export default function FarmInputProductSales() {
                                     .catch(error =>
                                         errorCatcher(error, setErrors),
                                     )
-                            }
+                            }}
                         />
                     </DialogWithTitle>
                 </>
             )}
 
-            <Fab
-                in={isAuthHasPermission(
-                    FarmInputPermission.CREATE_PRODUCT_SALE,
-                )}
-                onClick={handleNew}>
+            <Fab in={canCreate} onClick={handleNew}>
                 <ReceiptIcon />
             </Fab>
         </>
@@ -298,6 +298,15 @@ const DATATABLE_COLUMNS: DataTableProps<ProductSaleORM>['columns'] = [
         name: 'short_uuid',
         options: {
             searchable: false,
+            sort: false,
+        },
+    },
+    {
+        label: 'Gudang',
+        name: 'productMovement.warehouse',
+        options: {
+            customBodyRenderLite: dataIndex =>
+                getRowData(dataIndex)?.product_movement?.warehouse,
             sort: false,
         },
     },

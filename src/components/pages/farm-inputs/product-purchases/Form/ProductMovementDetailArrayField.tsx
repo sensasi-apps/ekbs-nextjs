@@ -67,6 +67,11 @@ export default function ProductMovementDetailArrayField({
 
     return (
         <>
+            {'product_id' in errors && (
+                <Typography color="error">
+                    {String(errors.product_id)}
+                </Typography>
+            )}
             <Typography component="div" mb={0.5} mt={2} variant="h6">
                 Daftar Barang
                 <Tooltip arrow placement="top" title="Tambah">
