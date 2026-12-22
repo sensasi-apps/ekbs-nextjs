@@ -9,6 +9,7 @@ enum FarmInputPermission {
     READ_PRODUCT_PURCHASE = 'read product purchases', // TODO: sync this
 
     CREATE_PRODUCT_OPNAME = 'create product opname',
+    READ_PRODUCT_OPNAME = 'read product opnames',
     // UPDATE_PRODUCT_OPNAME='update product opnames',
     // READ_PRODUCT_OPNAME='read product opnames', // TODO: sync this
     // DELETE_PRODUCT_OPNAME='delete product opname',
