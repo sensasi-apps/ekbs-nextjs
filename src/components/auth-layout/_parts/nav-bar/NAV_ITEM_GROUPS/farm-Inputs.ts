@@ -1,7 +1,9 @@
 // icons-materials
 import AlignHorizontalLeft from '@mui/icons-material/AlignHorizontalLeft'
 import AutoStories from '@mui/icons-material/AutoStories'
+import CompareArrows from '@mui/icons-material/CompareArrows'
 import CreditCard from '@mui/icons-material/CreditCard'
+import FactCheck from '@mui/icons-material/FactCheck'
 import Inventory from '@mui/icons-material/Inventory'
 import LocalGasStation from '@mui/icons-material/LocalGasStation'
 import Receipt from '@mui/icons-material/Receipt'
@@ -51,6 +53,18 @@ export const farmInputsNavItemGroup: NavItemGroup = {
             href: '/farm-inputs/product-purchases',
             icon: ShoppingCart,
             label: 'Pembelian',
+        },
+        {
+            forRole: Role.SUPERMAN,
+            href: `${process.env.NEXT_PUBLIC_V2_DOMAIN}/farm-inputs/product-transfers`,
+            icon: CompareArrows,
+            label: 'Transfer Gudang',
+        },
+        {
+            forPermission: FarmInput.READ_PRODUCT_OPNAME,
+            href: `${process.env.NEXT_PUBLIC_V2_DOMAIN}/farm-inputs/product-opnames`,
+            icon: FactCheck,
+            label: 'Opname',
         },
         {
             forPermission: FarmInput.READ_PRODUCT_SALE,

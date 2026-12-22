@@ -95,12 +95,16 @@ const DynamicProductMovementTable = memo(function DynamicProductMovementTable({
                                 initial_worth,
 
                                 in_qty,
+                                transfer_in_qty,
                                 in_rp,
                                 in_worth,
+                                transfer_in_worth,
 
                                 out_qty,
+                                transfer_out_qty,
                                 out_rp,
                                 out_worth,
+                                transfer_out_worth,
 
                                 final_qty,
                                 final_rp,
@@ -119,7 +123,9 @@ const DynamicProductMovementTable = memo(function DynamicProductMovementTable({
                                 <TableCell>{unit}</TableCell>
 
                                 <TableCell align="right" sx={LEFT_BORDER_STYLE}>
-                                    {formatNumber(initial_qty)}
+                                    {formatNumber(initial_qty, {
+                                        maximumFractionDigits: 4,
+                                    })}
                                 </TableCell>
                                 <TableCell align="right">
                                     {roundedCurrencyFormat(initial_rp ?? 0)}
@@ -129,27 +135,65 @@ const DynamicProductMovementTable = memo(function DynamicProductMovementTable({
                                 </TableCell>
 
                                 <TableCell align="right" sx={LEFT_BORDER_STYLE}>
-                                    {formatNumber(in_qty)}
+                                    {formatNumber(in_qty, {
+                                        maximumFractionDigits: 4,
+                                    })}
+                                    {transfer_in_qty ? (
+                                        <small style={{ display: 'block' }}>
+                                            Termasuk transfer{' '}
+                                            {formatNumber(transfer_in_qty, {
+                                                maximumFractionDigits: 4,
+                                            })}
+                                        </small>
+                                    ) : null}
                                 </TableCell>
                                 <TableCell align="right">
                                     {roundedCurrencyFormat(in_rp ?? 0)}
                                 </TableCell>
                                 <TableCell align="right">
                                     {roundedCurrencyFormat(in_worth ?? 0)}
+                                    {transfer_in_worth ? (
+                                        <small style={{ display: 'block' }}>
+                                            Termasuk transfer{' '}
+                                            {roundedCurrencyFormat(
+                                                transfer_in_worth,
+                                            )}
+                                        </small>
+                                    ) : null}
                                 </TableCell>
 
                                 <TableCell align="right" sx={LEFT_BORDER_STYLE}>
-                                    {formatNumber(out_qty)}
+                                    {formatNumber(out_qty, {
+                                        maximumFractionDigits: 4,
+                                    })}
+                                    {transfer_out_qty ? (
+                                        <small style={{ display: 'block' }}>
+                                            Termasuk transfer{' '}
+                                            {formatNumber(transfer_out_qty, {
+                                                maximumFractionDigits: 4,
+                                            })}
+                                        </small>
+                                    ) : null}
                                 </TableCell>
                                 <TableCell align="right">
                                     {roundedCurrencyFormat(out_rp ?? 0)}
                                 </TableCell>
                                 <TableCell align="right">
                                     {roundedCurrencyFormat(out_worth)}
+                                    {transfer_out_worth ? (
+                                        <small style={{ display: 'block' }}>
+                                            Termasuk transfer{' '}
+                                            {roundedCurrencyFormat(
+                                                transfer_out_worth,
+                                            )}
+                                        </small>
+                                    ) : null}
                                 </TableCell>
 
                                 <TableCell align="right" sx={LEFT_BORDER_STYLE}>
-                                    {formatNumber(final_qty)}
+                                    {formatNumber(final_qty, {
+                                        maximumFractionDigits: 4,
+                                    })}
                                 </TableCell>
                                 <TableCell align="right">
                                     {roundedCurrencyFormat(final_rp ?? 0)}
@@ -243,12 +287,16 @@ export type DynamicProductMovementTableProp = {
         initial_worth: number
 
         in_qty: number
+        transfer_in_qty?: number
         in_rp: number
         in_worth: number
+        transfer_in_worth?: number
 
         out_qty: number
+        transfer_out_qty?: number
         out_rp: number
         out_worth: number
+        transfer_out_worth?: number
 
         final_qty: number
         final_rp: number

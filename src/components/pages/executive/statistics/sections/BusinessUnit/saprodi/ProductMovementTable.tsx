@@ -109,7 +109,9 @@ const ProductMovementTable = memo(function ProductMovementTable({
                             <TableCell>{row.name}</TableCell>
                             <TableCell>{row.unit}</TableCell>
                             <TableCell align="right">
-                                {formatNumber(row.initial_qty)}
+                                {formatNumber(row.initial_qty, {
+                                    maximumFractionDigits: 4,
+                                })}
                             </TableCell>
 
                             {monthLabels.map(({ label_value }, i) => {
@@ -123,12 +125,16 @@ const ProductMovementTable = memo(function ProductMovementTable({
                                         key={label_value}
                                         leftBorder={i === 0}
                                         out={movement?.out ?? 0}
+                                        transferIn={movement?.transfer_in_qty}
+                                        transferOut={movement?.transfer_out_qty}
                                     />
                                 )
                             })}
 
                             <TableCell align="right" sx={LEFT_BORDER_STYLE}>
-                                {formatNumber(row.final_qty)}
+                                {formatNumber(row.final_qty, {
+                                    maximumFractionDigits: 4,
+                                })}
                             </TableCell>
                             <TableCell align="right" sx={LEFT_BORDER_STYLE}>
                                 {roundedCurrencyFormat(
@@ -203,6 +209,8 @@ export type ProductMovementTableProp = {
         movements: {
             in: number
             out: number
+            transfer_in_qty?: number
+            transfer_out_qty?: number
             label: string
             label_value: string
         }[]
@@ -216,17 +224,41 @@ function MasukKeluarCell({
     in: inProp,
     out,
     leftBorder,
+    transferIn,
+    transferOut,
 }: {
     in: number | string
     out: number | string
+    transferIn?: number
+    transferOut?: number
     leftBorder?: boolean
 }) {
     return (
         <>
             <TableCell align="right" sx={leftBorder ? LEFT_BORDER_STYLE : null}>
-                {inProp}
+                {typeof inProp === 'number'
+                    ? formatNumber(inProp, { maximumFractionDigits: 4 })
+                    : inProp}
+                {transferIn ? (
+                    <small style={{ display: 'block' }}>
+                        Termasuk transfer{' '}
+                        {formatNumber(transferIn, { maximumFractionDigits: 4 })}
+                    </small>
+                ) : null}
             </TableCell>
-            <TableCell align="right">{out}</TableCell>
+            <TableCell align="right">
+                {typeof out === 'number'
+                    ? formatNumber(out, { maximumFractionDigits: 4 })
+                    : out}
+                {transferOut ? (
+                    <small style={{ display: 'block' }}>
+                        Termasuk transfer{' '}
+                        {formatNumber(transferOut, {
+                            maximumFractionDigits: 4,
+                        })}
+                    </small>
+                ) : null}
+            </TableCell>
         </>
     )
 }
