@@ -26,9 +26,7 @@ import ProductSaleForm, {
     EMPTY_FORM_DATA,
     EMPTY_FORM_STATUS,
 } from '@/components/pages/farm-input-product-sales/Form'
-import ProductSaleReceipt from '@/components/pages/farm-input-product-sales/Receipt'
 import RefundForm from '@/components/pages/farm-input-product-sales/RefundForm'
-import PrintHandler from '@/components/print-handler'
 import FarmInputPermission from '@/enums/permissions/FarmInput'
 import Role from '@/enums/role'
 // hooks
@@ -45,6 +43,7 @@ import formatNumber from '@/utils/format-number'
 import errorCatcher from '@/utils/handle-422'
 import numberToCurrency from '@/utils/number-to-currency'
 import toDmy from '@/utils/to-dmy'
+import PrintSaleButton from './print-sale-button'
 
 let getRowData: GetRowDataType<ProductSaleORM>
 let mutate: MutateType<ProductSaleORM>
@@ -397,16 +396,7 @@ const DATATABLE_COLUMNS: DataTableProps<ProductSaleORM>['columns'] = [
                 const data = getRowData(dataIndex)
                 if (!data || data.refund_from_product_sale) return ''
 
-                return (
-                    <PrintHandler
-                        slotProps={{
-                            tooltip: {
-                                title: 'Kwitansi',
-                            },
-                        }}>
-                        <ProductSaleReceipt data={data} />
-                    </PrintHandler>
-                )
+                return <PrintSaleButton data={data} key={data.uuid} />
             },
             searchable: false,
             sort: false,
