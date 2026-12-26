@@ -70,6 +70,12 @@ const ProductSaleReceipt = memo(function ProductSaleReceipt({
                         {uuid}
                     </Typography>
                 </Box>
+                <Box
+                    alt="Kode QR nota digital"
+                    component="img"
+                    src={`${process.env.NEXT_PUBLIC_V2_DOMAIN}/nota/saprodi/${uuid}/qr`}
+                    sx={{ height: 104, ml: 'auto', width: 104 }}
+                />
             </Box>
 
             <Grid columnSpacing={1} container mb={2.5}>
