@@ -32,6 +32,8 @@ const serwist = new Serwist({
         {
             handler: new NetworkOnly(),
             matcher: ({ url }) =>
+                url.pathname.endsWith('/receipt-share') ||
+                url.pathname.startsWith('/nota/saprodi/') ||
                 url.pathname.startsWith(
                     '/api/farm-inputs/product-sales/receipt-destinations/',
                 ),
