@@ -29,6 +29,13 @@ const serwist = new Serwist({
         cleanupOutdatedCaches: true,
     },
     runtimeCaching: [
+        {
+            handler: new NetworkOnly(),
+            matcher: ({ url }) =>
+                url.pathname.startsWith(
+                    '/api/farm-inputs/product-sales/receipt-destinations/',
+                ),
+        },
         ...defaultCache,
         {
             handler: new NetworkOnly(),
