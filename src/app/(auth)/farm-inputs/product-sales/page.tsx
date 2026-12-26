@@ -226,6 +226,7 @@ function shapeValuesBeforeSubmit(values: typeof EMPTY_FORM_DATA) {
         product_sale_details: product_sale_details?.map(
             ({ rowKey: _rowKey, ...detail }) => detail,
         ),
+        receipt_whatsapp_no: values.receipt_whatsapp_no || undefined,
         warehouse,
     }
 

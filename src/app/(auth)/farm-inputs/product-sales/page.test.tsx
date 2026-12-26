@@ -551,6 +551,77 @@ test('editing quantity updates totals without rendering other rows', async () =>
     )
 })
 
+test('bounds receipt lookup and protects manual numbers across buyer changes', async () => {
+    const buyers = ['Budi', 'Sari', 'Dina'].map((name, id) => ({
+        id: id + 1,
+        name,
+        role_names_id: [],
+        uuid: crypto.randomUUID(),
+    }))
+    type Lookup = { data: { registered: string; previous: string[] } }
+    const first = Promise.withResolvers<Lookup>()
+    const second = Promise.withResolvers<Lookup>()
+    const get = vi.spyOn(axios, 'get').mockImplementation(url => {
+        if (url.endsWith(buyers[0].uuid)) return first.promise
+        if (url.endsWith(buyers[1].uuid)) return second.promise
+        if (url.endsWith(buyers[2].uuid))
+            return Promise.reject(new Error('timeout'))
+        return Promise.resolve({ data: { data: [] } })
+    })
+    const submit = vi.fn()
+    render(
+        <SWRConfig
+            value={{
+                fallback: { 'data/minimal-users': buyers },
+                provider: () => new Map(),
+                shouldRetryOnError: false,
+            }}>
+            <Formik<typeof EMPTY_FORM_DATA>
+                component={ProductSaleForm}
+                initialValues={EMPTY_FORM_DATA}
+                onSubmit={submit}
+            />
+        </SWRConfig>,
+    )
+    async function selectBuyer(name: string) {
+        const input = screen.getByLabelText<HTMLInputElement>(/Pembeli/)
+        fireEvent.focus(input)
+        fireEvent.change(input, {
+            target: { value: name },
+        })
+        fireEvent.click(await screen.findByText(name))
+    }
+    const save = screen.getByText('Simpan')
+    const phone = () =>
+        screen.getByLabelText<HTMLInputElement>(/Nomor WhatsApp/)
+    await selectBuyer('Budi')
+    expect(get).toHaveBeenCalledWith(
+        '/farm-inputs/product-sales/receipt-destinations/' + buyers[0].uuid,
+        { timeout: 5000 },
+    )
+    expect(save).toHaveProperty('disabled', true)
+    const form = phone().form
+    if (!form) throw new Error('Missing sale form')
+    fireEvent.submit(form)
+    expect(submit).not.toHaveBeenCalled()
+    fireEvent.change(phone(), { target: { value: '081234567890' } })
+    expect(save).toHaveProperty('disabled', false)
+    await act(async () =>
+        first.resolve({ data: { previous: [], registered: '628999999999' } }),
+    )
+    expect(phone().value).toBe('081234567890')
+    await selectBuyer('Sari')
+    expect(phone().value).toBe('')
+    expect(save).toHaveProperty('disabled', true)
+    await selectBuyer('Dina')
+    await screen.findByText(/Nomor tidak dapat dimuat/)
+    await waitFor(() => expect(save).toHaveProperty('disabled', false))
+    await act(async () =>
+        second.resolve({ data: { previous: [], registered: '628111111111' } }),
+    )
+    expect(phone().value).toBe('')
+})
+
 test('clears Wallet only when the total exceeds the balance', async () => {
     const uuid = '00000000-0000-4000-8000-000000000003'
     render(

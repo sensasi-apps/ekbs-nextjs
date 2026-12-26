@@ -4,6 +4,7 @@
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh'
 // materials
 import Alert from '@mui/material/Alert'
+import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
 import Fade from '@mui/material/Fade'
 import FormControl from '@mui/material/FormControl'
@@ -21,6 +22,7 @@ import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
+import MuiTextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
@@ -28,8 +30,8 @@ import type { UUID } from 'crypto'
 import dayjs from 'dayjs'
 // vendors
 import { FastField, type FormikProps } from 'formik'
-import { memo, useId, useMemo, useState } from 'react'
-import useSWR from 'swr'
+import { memo, useEffect, useId, useMemo, useState } from 'react'
+import useSWR, { SWRConfig } from 'swr'
 import DatePicker from '@/components/date-picker'
 import FormikForm from '@/components/formik-form'
 import SelectFromApi from '@/components/Global/SelectFromApi'
@@ -72,6 +74,7 @@ const ProductSaleForm = memo(function ProductSaleForm({
     isSubmitting,
     values: {
         at,
+        receipt_whatsapp_no,
         payment_method,
         n_term_unit,
         n_term,
@@ -111,6 +114,10 @@ const ProductSaleForm = memo(function ProductSaleForm({
 
     const isNew = !uuid
     const isDisabled = isSubmitting || !isNew
+    const waitingForReceiptNumber =
+        isNew &&
+        !!userAutocompleteValue?.uuid &&
+        receipt_whatsapp_no === undefined
     const isBalanceEnough = (wallet?.balance ?? 0) >= totalRp
     const locations = useSalesWarehouses()
     const warehouseAuto = locations.length === 1 ? locations[0] : undefined
@@ -157,7 +164,7 @@ const ProductSaleForm = memo(function ProductSaleForm({
             id="product-sale-form"
             isNew={false}
             onSubmitCapture={event => {
-                if (blocked) {
+                if (blocked || waitingForReceiptNumber) {
                     event.preventDefault()
                     event.stopPropagation()
                 }
@@ -165,7 +172,10 @@ const ProductSaleForm = memo(function ProductSaleForm({
             processing={isSubmitting}
             slotProps={{
                 submitButton: {
-                    disabled: isDisabled || Boolean(blocked),
+                    disabled:
+                        isDisabled ||
+                        Boolean(blocked) ||
+                        waitingForReceiptNumber,
                 },
             }}
             submitting={isSubmitting}>
@@ -204,6 +214,19 @@ const ProductSaleForm = memo(function ProductSaleForm({
                 userAutocompleteValue={userAutocompleteValue}
                 warehouse={warehouse}
             />
+            {isNew && (
+                <SWRConfig
+                    key={userAutocompleteValue?.uuid ?? 'guest'}
+                    value={{ provider: () => new Map() }}>
+                    <ReceiptDestination
+                        buyer={userAutocompleteValue?.uuid}
+                        disabled={isSubmitting}
+                        error={errors.receipt_whatsapp_no}
+                        setFieldValue={setFieldValue}
+                        value={receipt_whatsapp_no}
+                    />
+                </SWRConfig>
+            )}
             <FastField
                 component={TextFieldFastableComponent}
                 disabled={isDisabled}
@@ -503,7 +526,11 @@ const SaleDetails = memo(function SaleDetails({
                         label="Pembeli"
                         onChange={(_, user) => {
                             setUserAutocompleteValue(user)
-                            setFieldValue('buyer_user_uuid', user?.uuid)
+                            setValues(values => ({
+                                ...values,
+                                buyer_user_uuid: user?.uuid,
+                                receipt_whatsapp_no: undefined,
+                            }))
                         }}
                         size="small"
                         slotProps={{
@@ -522,6 +549,92 @@ const SaleDetails = memo(function SaleDetails({
                 </Grid>
             </Grid>
         </>
+    )
+})
+
+const ReceiptDestination = memo(function ReceiptDestination({
+    buyer,
+    disabled,
+    error,
+    setFieldValue,
+    value,
+}: {
+    buyer?: string
+    disabled: boolean
+    error?: string
+    setFieldValue: SaleFormik['setFieldValue']
+    value?: string
+}) {
+    const {
+        data,
+        isLoading,
+        error: lookupError,
+    } = useSWR<{
+        registered: string | null
+        previous: string[]
+    }>(
+        buyer
+            ? '/farm-inputs/product-sales/receipt-destinations/' + buyer
+            : null,
+        url =>
+            axios.get(url, { timeout: 5000 }).then(response => response.data),
+        { keepPreviousData: false },
+    )
+    const registered = data?.registered
+    useEffect(() => {
+        if (value === undefined && (data || lookupError)) {
+            setFieldValue('receipt_whatsapp_no', registered ?? '')
+        }
+    }, [data, lookupError, registered, value, setFieldValue])
+
+    return (
+        <Autocomplete
+            disabled={disabled}
+            filterOptions={(options, { inputValue }) => {
+                if (inputValue === registered) return options
+                const prefix = inputValue.replace(/\D/g, '').replace(/^0/, '62')
+                return options.filter(number => number.startsWith(prefix))
+            }}
+            freeSolo
+            fullWidth
+            inputValue={value ?? ''}
+            loading={isLoading}
+            loadingText="Memuat nomor…"
+            onInputChange={(_, number) =>
+                setFieldValue('receipt_whatsapp_no', number)
+            }
+            openOnFocus
+            options={
+                data
+                    ? registered
+                        ? [registered, ...data.previous]
+                        : data.previous
+                    : []
+            }
+            renderInput={params => (
+                <MuiTextField
+                    {...params}
+                    error={!!error}
+                    helperText={
+                        error ||
+                        (lookupError
+                            ? 'Nomor tidak dapat dimuat. Masukkan secara manual.'
+                            : 'Opsional. Untuk pengiriman nota penjualan.')
+                    }
+                    label="Nomor WhatsApp"
+                    margin="dense"
+                    name="receipt_whatsapp_no"
+                    type="tel"
+                />
+            )}
+            renderOption={({ key, ...props }, number) => (
+                <li key={key} {...props}>
+                    {number} ·{' '}
+                    {number === registered ? 'Terdaftar' : 'Nota sebelumnya'}
+                </li>
+            )}
+            size="small"
+        />
     )
 })
 
@@ -832,6 +945,7 @@ const InstallmentPreview = memo(function InstallmentPreview({
 export default ProductSaleForm
 
 export const EMPTY_FORM_DATA: Partial<{
+    receipt_whatsapp_no: string
     buyer_user_uuid: null | ProductSaleORM['buyer_user_uuid']
     at: null | ProductSaleORM['at']
     note: '' | ProductSaleORM['note']
