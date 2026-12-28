@@ -53,7 +53,8 @@ export default function ReceivablePaymentForm({
 
     const isNew = false
     const isPropcessing = isSubmitting
-    const isDisabled = isPropcessing || Boolean(transaction)
+    const isDisabled =
+        isPropcessing || Boolean(transaction) || status?.state === 'Lunas'
 
     return (
         <FormikForm
