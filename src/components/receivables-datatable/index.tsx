@@ -1,12 +1,18 @@
 'use client'
 
-// materials
 import Box from '@mui/material/Box'
+// materials
+import Button from '@mui/material/Button'
+import ConfirmDialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogTitle from '@mui/material/DialogTitle'
 import Typography from '@mui/material/Typography'
 import dayjs from 'dayjs'
 // utils
 // vendors
 import { Formik } from 'formik'
+import { useState } from 'react'
 // types
 import type {
     DataTableProps,
@@ -241,6 +247,10 @@ const DATATABLE_COLUMNS: DataTableProps<ApiResponseItem>['columns'] = [
                     return (
                         <Box color={getInstallmentColor(installment)}>
                             {installment.state}
+                            {installment.payment_version &&
+                                installment.transaction && (
+                                    <DeletePayment term={installment} />
+                                )}
                             {installment?.transaction?.at && (
                                 <Typography
                                     component="div"
@@ -278,4 +288,92 @@ function getInstallmentTypeByClassname(classname: string) {
         default:
             return classname
     }
+}
+
+function DeletePayment({ term }: { term: ApiResponseItem }) {
+    const [review, setReview] = useState<ApiResponseItem>()
+    const [busy, setBusy] = useState(false)
+    const [failed, setFailed] = useState(false)
+    const payment = review?.transaction
+    async function remove() {
+        if (!review?.payment_version || busy) return
+        setBusy(true)
+        try {
+            await axios.delete(
+                'receivables/payment/' +
+                    review.uuid +
+                    '/' +
+                    review.payment_version,
+            )
+            setReview(undefined)
+            mutate?.()
+        } catch {
+            setFailed(true)
+        } finally {
+            setBusy(false)
+        }
+    }
+    return (
+        <Box onClick={event => event.stopPropagation()}>
+            <Button
+                color="error"
+                onClick={() => {
+                    setFailed(false)
+                    setReview(term)
+                }}
+                size="small">
+                Hapus pembayaran
+            </Button>
+            <ConfirmDialog
+                maxWidth="xs"
+                onClose={() => !busy && setReview(undefined)}
+                open={!!review}>
+                <DialogTitle>Hapus pembayaran angsuran?</DialogTitle>
+                <DialogContent>
+                    {review && payment && (
+                        <>
+                            <Typography>
+                                {review.user_name} · Angsuran ke-{review.n_th} ·
+                                #{shortUuid(review.uuid)}
+                            </Typography>
+                            <Typography sx={{ my: 2 }}>
+                                {payment.cashable_classname ===
+                                'App\\Models\\UserCash'
+                                    ? 'Saldo wallet pembayar bertambah'
+                                    : 'Saldo kas penerima berkurang'}{' '}
+                                Rp {formatNumber(Math.abs(payment.amount))}.
+                                Saldo unit usaha berkurang sebesar jumlah yang
+                                sama.
+                            </Typography>
+                            <Typography>
+                                Angsuran kembali belum lunas dan dapat ditagih
+                                otomatis. Jika uang sudah dikembalikan tunai,
+                                periksa risiko pengembalian ganda.
+                            </Typography>
+                        </>
+                    )}
+                    {failed && (
+                        <Typography color="error">
+                            Status pembayaran perlu diperiksa. Muat ulang daftar
+                            piutang sebelum mencoba lagi.
+                        </Typography>
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        disabled={busy}
+                        onClick={() => setReview(undefined)}>
+                        Batal
+                    </Button>
+                    <Button
+                        color="error"
+                        disabled={busy || failed}
+                        onClick={remove}
+                        variant="contained">
+                        Hapus pembayaran
+                    </Button>
+                </DialogActions>
+            </ConfirmDialog>
+        </Box>
+    )
 }
